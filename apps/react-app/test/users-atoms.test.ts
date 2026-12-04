@@ -1,7 +1,7 @@
 import { expect, it, spyOn } from "bun:test"
 import { Effect, Schema } from "effect"
 import { AtomRegistry, type AsyncResult, type Atom } from "effect/reactivity"
-import { CreateUserSchema } from "@repo/domain"
+import { CreateUserSchema, UserId } from "@repo/domain"
 import { createUserAtom, usersAtom } from "../src/atoms"
 
 const RequestId = Schema.Union([Schema.Number, Schema.String])
@@ -13,7 +13,7 @@ const decodeCall = Schema.decodeUnknownSync(Schema.Union([
 it("refreshes the mounted users query only after a successful create", async () => {
   const registry = AtomRegistry.make()
   const payload = { email: "grace@example.com", name: "Grace" }
-  const user = { ...payload, id: 1, createdAt: "2026-01-02T03:04:05.000Z" }
+  const user = { id: Schema.decodeUnknownSync(UserId)("user-1"), email: payload.email, displayName: payload.name, role: "member" as const, createdAt: "2026-01-02T03:04:05.000Z" }
   const calls: string[] = []
   let created = false
 

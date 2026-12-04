@@ -24,11 +24,10 @@ cd apps/api
 bun run dev              # Start local dev server with wrangler
 bun run deploy           # Deploy to Cloudflare
 
-# Database operations (run from packages/db)
-cd packages/db
-bun run db:generate --name=describe_the_change   # Generate migrations
-bun run db:check                                 # Check migration history
-DATABASE_URL=postgres://... bun run db:migrate   # Run migrations
+# Database operations (run from repo root or packages/db)
+DATABASE_URL=postgres://... bun run db:migrate    # Run PgMigrator migrations
+DATABASE_URL=postgres://... bun run db:seed       # Seed plans and topics
+DATABASE_URL=postgres://... bun run db:seed:test  # Seed dev/test users and fake videos
 ```
 
 ## Architecture
@@ -39,7 +38,7 @@ This is a Cloudflare Workers monorepo using Effect-TS. Apps import from shared p
 
 ```
 @repo/domain     (types, schemas, errors)
-@repo/db         (Drizzle schema, query programs, Database tag)   ── depends on domain
+@repo/db         (PgMigrator migrations, query programs, Database tag) ── depends on domain
 @repo/cloudflare (Effect Worker adapter and typed bindings)      ── standalone
 @repo/contracts  (HTTP/RPC API definitions)                       ── depends on domain
 apps/            (composition roots, handlers and live layers)   ── depend on the above
@@ -83,8 +82,9 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="postgres://postgres:po
 |------|----------|
 | Domain types, branded schemas | `@repo/domain/src/schemas/` |
 | Domain errors | `@repo/domain/src/errors/` |
-| Database tables (Drizzle) | `packages/db/src/schema/` |
-| Database migrations | `packages/db/migrations/` |
+| Database config & PgLive | `packages/db/src/config.ts` |
+| Database migrations (`PgMigrator`) | `packages/db/src/migrations/` |
+| App & dev/test seeders | `packages/db/src/seed.ts`, `packages/db/src/seed-test.ts` |
 | PostgreSQL integration tests and fixtures | `packages/db/test/` |
 | Reusable queries | `@repo/db/src/queries/` |
 | HTTP endpoint definitions | `@repo/contracts/src/api/groups/` |

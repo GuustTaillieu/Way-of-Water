@@ -5,7 +5,7 @@ import { McpServer, Tool, Toolkit } from "effect/ai"
 import { ApiClient, ApiUnavailable, apiUnavailable, withApiDeadline } from "../services/api"
 
 const Users = Toolkit.make(Tool.make("get_user", {
-  description: "Look up a user by their numeric ID in the local development API.",
+  description: "Look up a user by their ID in the local development API.",
   parameters: Schema.Struct({ id: UserIdSchema }),
   success: UserSchema,
   failure: Schema.Union([UserNotFoundError, ApiUnavailable]),

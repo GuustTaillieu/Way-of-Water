@@ -2,6 +2,7 @@ import { expect, it } from "bun:test"
 import { Deferred, Effect, Layer, Stream } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { SqlClient, type SqlConnection, Statement } from "effect/sql"
+import { AuthSession } from "@repo/db/auth"
 import { Database } from "@repo/db/database"
 import { DatabaseConnectionError } from "@repo/domain"
 import { makeWorker } from "../worker/runtime"
@@ -21,6 +22,12 @@ const request = (path: string, calls: ReadonlyArray<ReturnType<typeof rpc>>, sig
     body: JSON.stringify(calls),
     signal,
   })
+
+const guestAuthLayer = Layer.succeed(AuthSession, {
+  resolveViewer: () => Effect.succeed({ kind: "guest" as const }),
+  handleRequest: () =>
+    Effect.succeed(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+})
 
 const clientWithQuery = (query: Effect.Effect<ReadonlyArray<object>>) => {
   const unexpected = () => Effect.die(new Error("Expected a row query"))
@@ -47,7 +54,7 @@ it("routes RPC POSTs and rejects invalid payloads before opening Postgres", asyn
     opened++
     throw new Error("Unexpected database acquisition")
   }))
-  const worker = makeWorker(database)
+  const worker = makeWorker(database, guestAuthLayer)
 
   const wrongMethod = await worker.fetch(new Request("https://rpc.test/rpc"), {}, ctx)
   const wrongPath = await worker.fetch(request("/other", [rpc("1", "listUsers", null)]), {}, ctx)
@@ -57,7 +64,7 @@ it("routes RPC POSTs and rejects invalid payloads before opening Postgres", asyn
   const invalid = await worker.fetch(request("/rpc", [
     rpc("2", "createUser", { email: "invalid", name: "Grace" }),
     rpc("3", "createUser", { email: "grace@example.com", name: "" }),
-    rpc("4", "getUser", { id: "1" }),
+    rpc("4", "getUser", { id: "" }),
     rpc("5", "unknown", null),
   ]), {}, ctx)
 
@@ -77,21 +84,27 @@ it("opens and releases a distinct connection for each overlapping call and batch
   const finish = Deferred.makeUnsafe<void>()
   const closed: number[] = []
   let opened = 0
-  const user = { id: 1, name: "Grace", email: "grace@example.com", createdAt: new Date(0) }
+  const user = {
+    id: "user-1",
+    displayName: "Grace",
+    email: "grace@example.com",
+    role: "member",
+    createdAt: new Date(0),
+  }
   const database = Layer.effect(Database, Effect.gen(function* () {
     const id = yield* Effect.acquireRelease(
       Effect.sync(() => ++opened),
-      (id) => Effect.sync(() => { closed.push(id) }),
+      (id) => Effect.sync(() => { closed.push(id) })
     )
     if (id === 3) yield* Deferred.succeed(allOpened, undefined)
     yield* Deferred.await(finish)
     return yield* clientWithQuery(Effect.succeed([user]))
   }))
-  const worker = makeWorker(database)
+  const worker = makeWorker(database, guestAuthLayer)
   expect(opened).toBe(0)
 
   const batch = worker.fetch(request("/rpc", [rpc("1", "listUsers", null), rpc("2", "listUsers", null)]), {}, ctx)
-  const single = worker.fetch(request("/rpc/", [rpc("3", "getUser", { id: 1 })]), {}, ctx)
+  const single = worker.fetch(request("/rpc/", [rpc("3", "getUser", { id: "user-1" })]), {}, ctx)
   await Effect.runPromise(Deferred.await(allOpened))
   expect(closed).toEqual([])
 
@@ -119,11 +132,11 @@ it("encodes acquisition failures on all database-backed procedures and releases 
     yield* Effect.acquireRelease(Effect.void, () => Effect.sync(() => { closed++ }))
     return yield* error
   }))
-  const worker = makeWorker(database)
+  const worker = makeWorker(database, guestAuthLayer)
 
   const response = await worker.fetch(request("/rpc", [
     rpc("1", "listUsers", null),
-    rpc("2", "getUser", { id: 1 }),
+    rpc("2", "getUser", { id: "user-1" }),
     rpc("3", "createUser", { email: "grace@example.com", name: "Grace" }),
   ]), {}, ctx)
   expect(response.status).toBe(200)
@@ -145,7 +158,7 @@ it("releases the connection when an in-flight RPC request is aborted", async () 
     yield* Effect.acquireRelease(Effect.void, () => Deferred.succeed(released, undefined))
     return yield* clientWithQuery(Effect.andThen(Deferred.succeed(querying, undefined), Effect.never))
   }))
-  const worker = makeWorker(database)
+  const worker = makeWorker(database, guestAuthLayer)
   const abort = new AbortController()
   const response = worker.fetch(request("/rpc", [rpc("1", "listUsers", null)], abort.signal), {}, ctx)
 

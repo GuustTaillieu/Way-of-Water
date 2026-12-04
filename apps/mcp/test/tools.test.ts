@@ -7,7 +7,7 @@ import { makeApiClient } from "../src/services/api"
 
 const origin = new URL("http://api.test")
 const timestamp = "2026-01-02T03:04:05.000Z"
-const user = { id: 42, name: "Ada", email: "ada@example.test", createdAt: timestamp }
+const user = { id: "user-42", displayName: "Ada", email: "ada@example.test", role: "member" as const, createdAt: timestamp }
 
 const fetchWith = (respond: (request: Request) => Response | Promise<Response>) => Object.assign(
   async (...[input, init]: Parameters<typeof globalThis.fetch>) => respond(new Request(input, init)),
@@ -36,7 +36,7 @@ test("advertises read-only tools and validates and encodes their HTTP results", 
     (client) => Effect.gen(function* () {
       const { tools } = yield* client.listTools()
       const health = yield* client.callTool({ name: "health" })
-      const userResult = yield* client.callTool({ name: "get_user", arguments: { id: 42 } })
+      const userResult = yield* client.callTool({ name: "get_user", arguments: { id: "user-42" } })
       return { tools, health, userResult }
     }),
     (request) => {
@@ -53,7 +53,7 @@ test("advertises read-only tools and validates and encodes their HTTP results", 
     expect(tool.inputSchema.type).toBe("object")
     expect(tool.outputSchema?.type).toBe("object")
   }
-  expect(calls.map((pathname) => pathname.replace(/\/$/, ""))).toEqual(["/api/health", "/api/users/42"])
+  expect(calls.map((pathname) => pathname.replace(/\/$/, ""))).toEqual(["/api/health", "/api/users/user-42"])
   expect(health.structuredContent).toEqual({ status: "ok", timestamp })
   expect(userResult.structuredContent).toEqual(user)
 })
@@ -62,9 +62,9 @@ test("rejects invalid or unknown arguments before reaching the API", async () =>
   const calls: string[] = []
   const results = await withTools(
     (client) => Effect.all([
-      client.callTool({ name: "get_user", arguments: { id: "42" } }),
-      client.callTool({ name: "get_user", arguments: { id: 2147483648 } }),
-      client.callTool({ name: "get_user", arguments: { id: 42, unexpected: true } }),
+      client.callTool({ name: "get_user", arguments: { id: 42 } }),
+      client.callTool({ name: "get_user", arguments: { id: "" } }),
+      client.callTool({ name: "get_user", arguments: { id: "user-42", unexpected: true } }),
     ]),
     (request) => {
       calls.push(request.url)
@@ -78,16 +78,16 @@ test("rejects invalid or unknown arguments before reaching the API", async () =>
 test("returns useful tool errors without including upstream error messages", async () => {
   const results = await withTools(
     (client) => Effect.all([
-      client.callTool({ name: "get_user", arguments: { id: 43 } }),
+      client.callTool({ name: "get_user", arguments: { id: "user-43" } }),
       client.callTool({ name: "health" }),
     ]),
-    (request) => new URL(request.url).pathname === "/api/users/43"
-      ? Response.json({ _tag: "UserNotFoundError", id: 43, message: "internal details" }, { status: 404 })
+    (request) => new URL(request.url).pathname === "/api/users/user-43"
+      ? Response.json({ _tag: "UserNotFoundError", id: "user-43", message: "internal details" }, { status: 404 })
       : new Response("internal details", { status: 503 }),
   )
   expect(results.map((result) => result.isError)).toEqual([true, true])
   expect(results.map((result) => result.content)).toEqual([
-    [{ type: "text", text: "User not found: 43" }],
+    [{ type: "text", text: "User not found: user-43" }],
     [{ type: "text", text: "The API is unavailable." }],
   ])
 })

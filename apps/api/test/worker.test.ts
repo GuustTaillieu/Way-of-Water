@@ -1,5 +1,5 @@
 import { Deferred, Effect, Layer } from "effect"
-import { Database } from "@repo/db"
+import { AuthSession, Database } from "@repo/db"
 import { DatabaseConnectionError } from "@repo/domain"
 import { expect, it, mock } from "bun:test"
 import { makeWorker } from "../src/runtime"
@@ -13,7 +13,14 @@ const ctx = {
   passThroughOnException: () => undefined,
 }
 
-const request = (path: string, init?: RequestInit) => new Request(new URL(path, "https://api.test"), init)
+const request = (path: string, init?: RequestInit) =>
+  new Request(new URL(path, "https://api.test"), init)
+
+const guestAuthLayer = Layer.succeed(AuthSession, {
+  resolveViewer: () => Effect.succeed({ kind: "guest" as const }),
+  handleRequest: () =>
+    Effect.succeed(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+})
 
 it("serves liveness, OpenAPI, and router errors from the real entry without reading Hyperdrive", async () => {
   const get = (path: string) => worker.fetch(request(path), {}, ctx)
@@ -28,11 +35,14 @@ it("serves liveness, OpenAPI, and router errors from the real entry without read
       "/api/users": {
         get: { responses: { "503": expect.anything() } },
       },
+      "/api/catalog/videos": {
+        get: { responses: { "200": expect.anything() } },
+      },
     },
   })
 
   expect((await get("/api/missing")).status).toBe(404)
-  expect((await get("/api/users/not-a-number")).status).toBe(400)
+  expect((await get("/api/catalog/videos?topicSlug=")).status).toBe(400)
 })
 
 it("acquires and releases a separate database layer for each validated user request", async () => {
@@ -45,21 +55,21 @@ it("acquires and releases a separate database layer for each validated user requ
     Effect.gen(function* () {
       const id = yield* Effect.acquireRelease(
         Effect.sync(() => ++opened),
-        (id) => Effect.sync(() => { closed.push(id) }),
+        (id) => Effect.sync(() => { closed.push(id) })
       )
       if (id === 2) yield* Deferred.succeed(bothOpened, undefined)
       yield* Deferred.await(finish)
       return yield* new DatabaseConnectionError({ message: "Database connection failed" })
-    }),
+    })
   )
-  const worker = makeWorker(database)
+  const testWorker = makeWorker(database, guestAuthLayer)
 
   expect(opened).toBe(0)
-  expect((await worker.fetch(request("/api/health"), {}, ctx)).status).toBe(200)
+  expect((await testWorker.fetch(request("/api/health"), {}, ctx)).status).toBe(200)
   expect(opened).toBe(0)
 
-  const list = worker.fetch(request("/api/users"), {}, ctx)
-  const find = worker.fetch(request("/api/users/1"), {}, ctx)
+  const list = testWorker.fetch(request("/api/users"), {}, ctx)
+  const find = testWorker.fetch(request("/api/users/user-1"), {}, ctx)
   await Effect.runPromise(Deferred.await(bothOpened))
   expect(closed).toEqual([])
 

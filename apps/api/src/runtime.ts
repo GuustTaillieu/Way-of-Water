@@ -3,19 +3,31 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
 import { Worker } from "@repo/cloudflare"
 import { WorkerApi } from "@repo/contracts/api"
-import type { Database } from "@repo/db/database"
-import type { DatabaseConnectionError } from "@repo/domain"
+import type { AuthSession, Database } from "@repo/db"
+import type { DatabaseConnectionError, ServiceUnavailableError } from "@repo/domain"
+import { makeAuthHttpRoute, makeViewerHttpMiddleware } from "@/handlers/auth"
+import { makeCatalogGroup } from "@/handlers/catalog"
 import { HealthGroupLive } from "@/handlers/health"
 import { makeUsersGroup } from "@/handlers/users"
 
-/** Initialize the router and its groups once. User handlers build the database layer per request. */
-export const makeWorker = (database: Layer.Layer<Database, DatabaseConnectionError>) =>
+/** Initialize the router and its groups once. Request handlers build database/auth layers per request. */
+export const makeWorker = (
+  database: Layer.Layer<Database, DatabaseConnectionError>,
+  auth: Layer.Layer<AuthSession, ServiceUnavailableError>
+) =>
   Worker.make(
     HttpRouter.toHttpEffect(
-      HttpApiBuilder.layer(WorkerApi, { openapiPath: "/api/openapi.json" }).pipe(
-        Layer.provide([HealthGroupLive, makeUsersGroup(database)]),
-        Layer.provide(HttpApiMiddleware.layerProblemDetails()),
-        Layer.provide(HttpServer.layerServices),
-      ),
-    ).pipe(Effect.map((fetch) => ({ fetch }))),
+      Layer.mergeAll(
+        HttpApiBuilder.layer(WorkerApi, { openapiPath: "/api/openapi.json" }).pipe(
+          Layer.provide([
+            HealthGroupLive,
+            makeUsersGroup(database),
+            makeCatalogGroup(database),
+          ]),
+          Layer.provide(makeViewerHttpMiddleware(auth)),
+          Layer.provide(HttpApiMiddleware.layerProblemDetails())
+        ),
+        makeAuthHttpRoute(auth)
+      ).pipe(Layer.provide(HttpServer.layerServices))
+    ).pipe(Effect.map((fetch) => ({ fetch })))
   )

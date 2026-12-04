@@ -8,7 +8,7 @@ import { runCli } from "../src/program"
 const origin = "http://api.test"
 const timestamp = "2026-01-02T03:04:05.000Z"
 const payload = { email: "ada@example.com", name: "Ada" }
-const user = { ...payload, id: 42, createdAt: timestamp }
+const user = { id: "user-42", email: payload.email, displayName: payload.name, role: "member" as const, createdAt: timestamp }
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
 const jsonOutput = (lines: ReadonlyArray<unknown>) => {
@@ -59,7 +59,7 @@ it("validates create flags and user IDs before making a request", async () => {
   expect(invalidEmail.stderr.join("\n")).toContain("Invalid email format")
   expect(invalidEmail.requests).toEqual([])
 
-  const invalidId = await invoke(["users", "get", "2147483648"], { env })
+  const invalidId = await invoke(["users", "get", ""], { env })
   expect(invalidId.code).toBe(2)
   expect(invalidId.requests).toEqual([])
 })
@@ -101,9 +101,9 @@ it("encodes create and get requests and prints replies through their contract sc
   expect(jsonOutput(created.stdout)).toEqual(user)
   expect(created.stderr).toEqual([])
 
-  const found = await invoke(["users", "get", "42", "--json"], { env, respond: () => Response.json(user) })
+  const found = await invoke(["users", "get", "user-42", "--json"], { env, respond: () => Response.json(user) })
   expect(found.code).toBe(0)
-  expect(found.requests.map(({ url }) => url)).toEqual([`${origin}/api/users/42`])
+  expect(found.requests.map(({ url }) => url)).toEqual([`${origin}/api/users/user-42`])
   expect(jsonOutput(found.stdout)).toEqual(user)
 })
 
@@ -151,9 +151,9 @@ it("aborts a request at the command deadline", async () => {
 
 it("reports declared failures on stderr with stable exit codes", async () => {
   const env = { API_URL: origin }
-  const missing = await invoke(["users", "get", "42", "--json"], {
+  const missing = await invoke(["users", "get", "user-42", "--json"], {
     env,
-    respond: () => Response.json({ _tag: "UserNotFoundError", id: 42, message: "User not found: 42" }, {
+    respond: () => Response.json({ _tag: "UserNotFoundError", id: "user-42", message: "User not found: user-42" }, {
       status: 404,
     }),
   })
@@ -186,7 +186,7 @@ it("reports a problem response from API middleware through the same error path",
 })
 
 it("rejects an incompatible response before writing JSON", async () => {
-  const result = await invoke(["users", "get", "42", "--json"], {
+  const result = await invoke(["users", "get", "user-42", "--json"], {
     env: { API_URL: origin },
     respond: () => Response.json({ ...user, createdAt: "invalid" }),
   })

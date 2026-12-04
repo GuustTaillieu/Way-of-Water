@@ -4,14 +4,17 @@ import {
   CreateUserSchema,
   DatabaseConnectionError,
   UserCreationError,
+  UserId,
   UserNotFoundError,
+  UserRole,
 } from "@repo/domain"
 
 /** `createdAt` is a Date in the application and an ISO string on the wire. */
 export const UserRpcSchema = Schema.Struct({
-  id: Schema.Number,
+  id: UserId,
   email: Schema.String,
-  name: Schema.String,
+  displayName: Schema.String,
+  role: UserRole,
   createdAt: Schema.DateFromString,
 })
 
@@ -21,7 +24,7 @@ export const UsersListRpcSchema = Schema.Struct({
 })
 
 export const getUser = Rpc.make("getUser", {
-  payload: Schema.Struct({ id: Schema.Number }),
+  payload: Schema.Struct({ id: UserId }),
   success: UserRpcSchema,
   error: Schema.Union([UserNotFoundError, DatabaseConnectionError]),
 })

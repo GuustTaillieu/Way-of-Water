@@ -1,4 +1,5 @@
 {
+  "name": "way-of-water",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
@@ -13,8 +14,6 @@
       "@effect/platform-bun": "4.1.5",
       "@effect/sql-pg": "4.1.5",
       "@types/react": "~19.2.10",
-      "@ui-sdk/core": "0.1.0-beta.16",
-      "@ui-sdk/react": "0.1.0-beta.16",
       "effect": "4.1.5"
     }
   },
@@ -24,7 +23,10 @@
     "clean": "bun run --filter '@repo/*' clean",
     "test": "bun test",
     "test:db": "bun test packages/db/test",
-    "coverage": "bun test --coverage"
+    "coverage": "bun test --coverage",
+    "db:migrate": "bun run --filter @repo/db db:migrate",
+    "db:seed": "bun run --filter @repo/db db:seed",
+    "db:seed:test": "bun run --filter @repo/db db:seed:test"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

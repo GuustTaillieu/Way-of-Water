@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "bun --env-file=../../.env run wrangler dev",
     "deploy": "wrangler deploy",
     "test": "bun test",
     "test:watch": "bun test --watch",

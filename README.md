@@ -17,7 +17,7 @@ and coding agents alike.
 | `Command` (`effect/cli`) | `apps/cli` | A CLI that calls the API through the HTTP contract |
 | `McpServer` (`effect/ai`) | `apps/mcp` | MCP tools that call the API through the HTTP contract |
 | `LanguageModel` (`effect/ai`) | `packages/ai` | Schema-validated AI operations with prompt evals |
-| `SqlClient` (`effect/sql`, `@effect/sql-pg`) | `packages/db` | Query programs over PostgreSQL |
+| `SqlClient` & `PgMigrator` (`effect/sql`, `@effect/sql-pg`) | `packages/db` | Migrations, seeders, and query programs over PostgreSQL |
 
 ## Quick start
 
@@ -51,9 +51,9 @@ bun apps/cli/src/index.ts --help # CLI
 │  └────────────┘  └──────────────────┘  └────────────┘  └──────────┘  │
 ├──────────────────────────────────────────────────────────────────────┤
 │                           Shared packages                            │
-│ ┌────────┐ ┌───────────┐ ┌────────┐ ┌────────────┐ ┌──────┐ ┌──────┐ │
-│ │ domain │ │ contracts │ │   db   │ │ cloudflare │ │  ai  │ │  ui  │ │
-│ └────────┘ └───────────┘ └────────┘ └────────────┘ └──────┘ └──────┘ │
+│ ┌────────┐ ┌───────────┐ ┌────────┐ ┌────────────┐ ┌──────┐        │
+│ │ domain │ │ contracts │ │   db   │ │ cloudflare │ │  ai  │        │
+│ └────────┘ └───────────┘ └────────┘ └────────────┘ └──────┘        │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -64,10 +64,9 @@ generated from the same `WorkerApi` contract the API implements.
 ```
 @repo/domain      schemas and errors                       (no internal deps)
 @repo/contracts   HTTP and RPC definitions                 → domain
-@repo/db          Drizzle schema, Database tag, queries    → domain
+@repo/db          PgMigrator migrations, Database tag, queries → domain
 @repo/cloudflare  Effect Worker adapter, typed bindings    (standalone)
 @repo/ai          AI operations                            (standalone)
-@repo/ui          React controls and design tokens         (standalone)
 apps/*            entry points, handlers, live layers      → the above
 ```
 
@@ -88,14 +87,13 @@ hands it to `makeWorker` in `src/runtime.ts`.
 
 ### `react-app`
 
-A React SPA (Vite, TanStack Router, Tailwind) and an Effect RPC Worker on one
-origin. The Worker serves the shared `UsersRpc` group at `/rpc`. Every other
-path is a static asset with SPA fallback. React calls the procedures through
-the typed client and atoms in `src/atoms/`.
+A React SPA (Vite, TanStack Router, Tailwind, HeroUI) and an Effect RPC Worker on one
+origin. The Worker serves `UsersRpc` and `CatalogRpc` at `/rpc` and Better Auth at `/api/auth/*`.
+Every other path is a static asset with SPA fallback. React calls the procedures through
+the typed clients and atoms in `src/atoms/`.
 
-Reusable controls and design tokens come from `@repo/ui` (`@repo/ui/button`,
-`@repo/ui/text-field`). The app loads the UI SDK stylesheet and the shared theme
-in `src/styles.css`.
+Components and design tokens use HeroUI (`@heroui/react`, `@heroui/styles`) with the
+semantic OKLCH theme variables loaded in `src/styles.css`.
 
 ### `mcp`
 
@@ -142,9 +140,10 @@ The contract between clients and servers.
 
 ### `@repo/db`
 
-Drizzle tables and migrations, the `Database` service, the scoped `connect`
-factory, and reusable query programs written with the Effect SQL template tag
-and decoded with Effect Schema.
+`PgMigrator` migrations, Effect `Config`-backed seeders (`db:seed`, `db:seed:test`),
+the `Database` service, the scoped `connect` factory, Better Auth integration, and
+reusable query programs written with the Effect SQL template tag and decoded with
+Effect `Schema`.
 
 ```typescript
 import { UserQueries } from "@repo/db/queries"
@@ -175,10 +174,6 @@ Schema-validated AI operations built on `LanguageModel.generateObject`, with
 versioned prompt layers and a prompt eval runner. The example drafts an email
 and runs without credentials. See the [AI package guide](packages/ai/README.md).
 
-### `@repo/ui`
-
-React controls, component CSS, and design tokens built on UI SDK.
-
 ## Worker lifecycle
 
 Every Worker is built with `Worker.make`. The router, handler layers, and RPC
@@ -197,12 +192,13 @@ services are provided.
 
 ## Local development
 
-Start Postgres and apply the migrations:
+Start Postgres, apply migrations, and seed app/dev data:
 
 ```bash
-cd packages/db
-docker compose up -d --wait
+cd packages/db && docker compose up -d --wait && cd ../..
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker bun run db:migrate
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker bun run db:seed
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/effect_worker bun run db:seed:test
 ```
 
 Wrangler simulates Hyperdrive locally from an environment variable whose suffix
@@ -236,11 +232,10 @@ effect-worker-mono/
 ├── packages/
 │   ├── domain/               # Schemas and errors
 │   ├── contracts/            # api/ (HttpApi) and rpc/ (RpcGroup)
-│   ├── db/                   # Drizzle schema, migrations, connect, queries
+│   ├── db/                   # PgMigrator migrations, Effect Config, connect, queries
 │   ├── cloudflare/           # Worker adapter and binding wrappers
-│   ├── ai/                   # AI operations, examples, and evals
-│   └── ui/                   # React controls and design tokens
-├── .agents/skills/           # Agent skills: effect-atom, ui-sdk
+│   └── ai/                   # AI operations, examples, and evals
+├── .agents/skills/           # Agent skills: effect-atom
 ├── .claude/skills/           # Agent skill: effect-v4
 └── repos/effect/             # Vendored Effect source, for reference
 ```
@@ -256,7 +251,7 @@ effect-worker-mono/
 | `bun run coverage` | Generate a coverage report |
 | `bun run clean` | Remove package `dist` folders |
 
-GitHub Actions runs the build, type check, migration check, and tests on every
+GitHub Actions runs the build, type check, and tests on every
 push and pull request to `main`.
 
 ## Working with agents
@@ -277,8 +272,8 @@ the exact version in use, and `repos/effect` is an older vendored snapshot.
 | RPC | `effect/rpc` |
 | CLI | `effect/cli`, `@effect/platform-bun` |
 | MCP and AI | `effect/ai`, `@effect/ai-openai` (evals) |
-| UI | React 19, Vite, TanStack Router, Tailwind, UI SDK, `@effect/atom-react` |
-| Database | PostgreSQL via `@effect/sql-pg` and Hyperdrive; Drizzle ORM `0.45.4` schema, Drizzle Kit `0.31.11` migrations |
+| UI | React 19, Vite, TanStack Router, Tailwind, HeroUI (`@heroui/react`), `@effect/atom-react` |
+| Database | PostgreSQL via `@effect/sql-pg` (`SqlClient` & `PgMigrator`) and Hyperdrive |
 | Build and test | Bun workspaces, TypeScript, Bun test |
 | Deployment | Wrangler |
 
