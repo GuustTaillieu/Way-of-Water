@@ -1,180 +1,190 @@
-import { describe, expect, it } from "bun:test"
-import { Schema } from "effect"
+import { describe, expect, it } from "bun:test";
+import { Context, Effect, Exit, Schema } from "effect";
 import {
-  evaluateVideoAccess,
-  evaluateViewerEntitlements,
+  AnonymousUserSchema,
+  authorize,
+  can,
+  checkPolicy,
   PlanId,
+  PolicyAction,
+  RequiredPolicy,
   StreamAssetId,
   SubscriptionId,
-  toCatalogVideoItem,
   TopicId,
+  toListVideoResponse,
+  toPublicVideo,
   UserId,
+  UserRole,
+  UserSchema,
+  UserWithSubscriptionSchema,
   VideoId,
-  type DomainSubscription,
-  type DomainUser,
-  type VideoWithPlans,
-  type Viewer,
-} from "../src"
+  type Subscription,
+  type Video,
+} from "../src";
 
-const decodeUserId = Schema.decodeUnknownSync(UserId)
-const decodePlanId = Schema.decodeUnknownSync(PlanId)
-const decodeSubscriptionId = Schema.decodeUnknownSync(SubscriptionId)
-const decodeTopicId = Schema.decodeUnknownSync(TopicId)
-const decodeVideoId = Schema.decodeUnknownSync(VideoId)
-const decodeStreamAssetId = Schema.decodeUnknownSync(StreamAssetId)
+const decodeUserId = Schema.decodeUnknownSync(UserId);
+const decodePlanId = Schema.decodeUnknownSync(PlanId);
+const decodeSubscriptionId = Schema.decodeUnknownSync(SubscriptionId);
+const decodeTopicId = Schema.decodeUnknownSync(TopicId);
+const decodeVideoId = Schema.decodeUnknownSync(VideoId);
+const decodeStreamAssetId = Schema.decodeUnknownSync(StreamAssetId);
 
-const now = new Date("2026-12-01T12:00:00.000Z")
+const guestViewer = AnonymousUserSchema.make({});
 
-const memberUser: DomainUser = {
-  id: decodeUserId("user-1"),
-  email: "member@example.com",
-  displayName: "Calm Practitioner",
-  role: "member",
-  createdAt: new Date("2026-01-01T00:00:00.000Z"),
-}
+const makeUser = (role: UserRole = "member", id = "user-1") =>
+  UserSchema.make({
+    id: decodeUserId(id),
+    email: `${id}@example.com`,
+    displayName: "Member",
+    role,
+    createdAt: new Date("2026-10-01T00:00:00.000Z"),
+  });
 
-const memberViewer: Viewer = { kind: "member", user: memberUser }
-const guestViewer: Viewer = { kind: "guest" }
-
-const makeVideo = (overrides: {
-  readonly publishStatus?: "draft" | "published"
-  readonly allowGuest?: boolean
-  readonly requiredPlanIds?: ReadonlyArray<string>
-}): VideoWithPlans => ({
-  video: {
-    id: decodeVideoId("vid-1"),
-    topicId: decodeTopicId("taoist-flow"),
-    uploadedByUserId: decodeUserId("owner-1"),
-    slug: "morning-softness",
-    title: "Morning Softness",
-    description: "Unhurried Taoist flow.",
-    durationSeconds: 900,
-    thumbnailUrl: "https://cdn.example.com/thumb.jpg",
-    streamAssetId: decodeStreamAssetId("secret-bunny-guid-123"),
-    publishStatus: overrides.publishStatus ?? "published",
-    allowGuest: overrides.allowGuest ?? false,
-    viewCount: 12,
-    createdAt: new Date("2026-11-01T00:00:00.000Z"),
-    publishedAt:
-      (overrides.publishStatus ?? "published") === "published"
-        ? new Date("2026-11-02T00:00:00.000Z")
-        : null,
-  },
-  requiredPlanIds: (overrides.requiredPlanIds ?? ["spirit", "soul"]).map((id) =>
-    decodePlanId(id)
-  ),
-})
-
-const makeSubscription = (overrides: {
-  readonly userId?: string
-  readonly planId?: string
-  readonly startsAt?: Date
-  readonly expiresAt?: Date
-}): DomainSubscription => ({
-  id: decodeSubscriptionId("sub-1"),
-  userId: decodeUserId(overrides.userId ?? "user-1"),
-  planId: decodePlanId(overrides.planId ?? "spirit"),
-  startsAt: overrides.startsAt ?? new Date("2026-11-01T00:00:00.000Z"),
-  expiresAt: overrides.expiresAt ?? new Date("2027-01-01T00:00:00.000Z"),
+const makeSubscription = (plan: string): Subscription => ({
+  id: decodeSubscriptionId("11111111-1111-4111-8111-111111111111"),
+  userId: decodeUserId("user-1"),
+  planId: decodePlanId(plan),
+  startsAt: new Date("2026-11-01T00:00:00.000Z"),
+  expiresAt: new Date("2026-12-01T00:00:00.000Z"),
   source: "stripe",
   externalRef: "cs_test_1",
   createdAt: new Date("2026-11-01T00:00:00.000Z"),
-})
+});
+
+const makeSubscribedViewer = (plan: string, role: UserRole = "member") =>
+  UserWithSubscriptionSchema.make({
+    id: decodeUserId("user-1"),
+    email: "user-1@example.com",
+    displayName: "Member",
+    role,
+    createdAt: new Date("2026-10-01T00:00:00.000Z"),
+    activeSubscription: makeSubscription(plan),
+  });
+
+const makeVideo = (overrides: Partial<Video> = {}): Video => ({
+  id: decodeVideoId("video-1"),
+  topicId: decodeTopicId("topic-1"),
+  slug: "morning-breathwork",
+  title: "Morning Breathwork",
+  description: "Guided breathing session",
+  streamAssetId: decodeStreamAssetId("secret-bunny-guid-123"),
+  durationSeconds: 900,
+  thumbnailUrl: "https://cdn.example.com/thumb.jpg",
+  publishStatus: "published",
+  viewCount: 12,
+  publishedAt: new Date("2026-11-02T00:00:00.000Z"),
+  allowGuest: false,
+  requiredPlanIds: [decodePlanId("spirit"), decodePlanId("soul")],
+  ...overrides,
+});
 
 describe("domain/accessPolicy", () => {
-  it("denies draft videos regardless of guest flag or active subscription", () => {
-    const draftGuest = makeVideo({ publishStatus: "draft", allowGuest: true })
-    const sub = makeSubscription({ planId: "soul" })
+  it("enforces video publish status, guest flag, and plan grants via PolicyAction.VideoWatch", async () => {
+    const draftGuest = makeVideo({ publishStatus: "draft", allowGuest: true });
+    const guestOpen = makeVideo({
+      publishStatus: "published",
+      allowGuest: true,
+    });
+    const spiritOnly = makeVideo({ requiredPlanIds: [decodePlanId("spirit")] });
 
-    expect(evaluateVideoAccess(draftGuest, guestViewer, [], now)).toEqual({
-      canAccess: false,
-      reason: "not_published",
-    })
-    expect(evaluateVideoAccess(draftGuest, memberViewer, [sub], now)).toEqual({
-      canAccess: false,
-      reason: "not_published",
-    })
-  })
+    expect(can(guestViewer, PolicyAction.VideoWatch({ video: draftGuest }))).toBe(false);
+    expect(can(makeSubscribedViewer("soul"), PolicyAction.VideoWatch({ video: draftGuest }))).toBe(false);
 
-  it("allows published guest-open videos for both guests and members", () => {
-    const openVideo = makeVideo({ publishStatus: "published", allowGuest: true })
+    expect(can(guestViewer, PolicyAction.VideoWatch({ video: guestOpen }))).toBe(true);
+    expect(can(makeUser(), PolicyAction.VideoWatch({ video: guestOpen }))).toBe(true);
 
-    expect(evaluateVideoAccess(openVideo, guestViewer, [], now)).toEqual({
-      canAccess: true,
-      reason: "guest_allowed",
-    })
-    expect(evaluateVideoAccess(openVideo, memberViewer, [], now)).toEqual({
-      canAccess: true,
-      reason: "guest_allowed",
-    })
-  })
+    expect(can(guestViewer, PolicyAction.VideoWatch({ video: spiritOnly }))).toBe(false);
+    expect(can(makeUser(), PolicyAction.VideoWatch({ video: spiritOnly }))).toBe(false);
+    expect(can(makeSubscribedViewer("spirit"), PolicyAction.VideoWatch({ video: spiritOnly }))).toBe(true);
+    expect(can(makeSubscribedViewer("soul"), PolicyAction.VideoWatch({ video: spiritOnly }))).toBe(false);
 
-  it("requires sign-in for guests on member-only published videos", () => {
-    const memberVideo = makeVideo({ publishStatus: "published", allowGuest: false })
+    const denied = await Effect.runPromiseExit(
+      authorize(makeUser(), PolicyAction.VideoWatch({ video: spiritOnly })),
+    );
+    expect(Exit.isFailure(denied)).toBe(true);
 
-    expect(evaluateVideoAccess(memberVideo, guestViewer, [], now)).toEqual({
-      canAccess: false,
-      reason: "sign_in_required",
-    })
-  })
+    const allowed = await Effect.runPromiseExit(
+      authorize(makeSubscribedViewer("spirit"), PolicyAction.VideoWatch({ video: spiritOnly })),
+    );
+    expect(Exit.isSuccess(allowed)).toBe(true);
+  });
 
-  it("grants video access to both Spirit and Soul subscribers", () => {
-    const video = makeVideo({ requiredPlanIds: ["spirit", "soul"] })
+  it("evaluates role and ownership permissions with can and authorize", async () => {
+    const member = makeUser("member", "user-1");
+    const otherMember = makeUser("member", "user-2");
+    const admin = makeUser("admin", "user-admin");
+    const owner = makeUser("owner", "user-owner");
 
-    expect(
-      evaluateVideoAccess(video, memberViewer, [makeSubscription({ planId: "spirit" })], now)
-    ).toEqual({ canAccess: true, reason: "active_subscription" })
+    expect(can(guestViewer, PolicyAction.AdminGiftSub())).toBe(false);
+    expect(can(member, PolicyAction.AdminGiftSub())).toBe(false);
+    expect(can(admin, PolicyAction.AdminGiftSub())).toBe(true);
+    expect(can(owner, PolicyAction.TopicCreate())).toBe(true);
 
-    expect(
-      evaluateVideoAccess(video, memberViewer, [makeSubscription({ planId: "soul" })], now)
-    ).toEqual({ canAccess: true, reason: "active_subscription" })
-  })
+    expect(can(member, PolicyAction.MessageDelete({ authorId: member.id }))).toBe(true);
+    expect(can(otherMember, PolicyAction.MessageDelete({ authorId: member.id }))).toBe(false);
+    expect(can(admin, PolicyAction.MessageDelete({ authorId: member.id }))).toBe(true);
 
-  it("evaluates Spirit vs Soul vs free member vs guest entitlements", () => {
-    expect(evaluateViewerEntitlements(guestViewer, [], now)).toEqual({
-      tier: "guest",
-      canWatchAllPublishedVideos: false,
-      canMessageOwners: false,
-      canBookOwnerMeetings: false,
-    })
+    const denied = await Effect.runPromiseExit(
+      authorize(member, PolicyAction.AdminGiftSub()),
+    );
+    expect(Exit.isFailure(denied)).toBe(true);
 
-    expect(
-      evaluateViewerEntitlements(
-        memberViewer,
-        [makeSubscription({ planId: "soul", expiresAt: now })],
-        now
-      )
-    ).toEqual({
-      tier: "free_member",
-      canWatchAllPublishedVideos: false,
-      canMessageOwners: false,
-      canBookOwnerMeetings: false,
-    })
+    const allowed = await Effect.runPromiseExit(
+      authorize(admin, PolicyAction.AdminGiftSub()),
+    );
+    expect(Exit.isSuccess(allowed)).toBe(true);
+  });
 
-    expect(
-      evaluateViewerEntitlements(memberViewer, [makeSubscription({ planId: "spirit" })], now)
-    ).toEqual({
-      tier: "spirit",
-      canWatchAllPublishedVideos: true,
-      canMessageOwners: false,
-      canBookOwnerMeetings: false,
-    })
+  it("enforces RequiredPolicy endpoint annotations with 401 vs 403", async () => {
+    const member = makeUser("member", "user-1");
+    const admin = makeUser("admin", "user-admin");
+    const annotations = Context.add(
+      Context.empty(),
+      RequiredPolicy,
+      PolicyAction.TopicCreate(),
+    );
 
-    expect(
-      evaluateViewerEntitlements(memberViewer, [makeSubscription({ planId: "soul" })], now)
-    ).toEqual({
-      tier: "soul",
-      canWatchAllPublishedVideos: true,
-      canMessageOwners: true,
-      canBookOwnerMeetings: true,
-    })
-  })
+    const noPolicy = await Effect.runPromiseExit(
+      checkPolicy(guestViewer, Context.empty()),
+    );
+    expect(Exit.isSuccess(noPolicy)).toBe(true);
 
-  it("never serializes streamAssetId into CatalogVideoItem", () => {
-    const video = makeVideo({ allowGuest: true })
-    const item = toCatalogVideoItem(video, { canAccess: true, reason: "guest_allowed" })
+    const guestResult = await Effect.runPromiseExit(
+      checkPolicy(guestViewer, annotations),
+    );
+    expect(Exit.isFailure(guestResult)).toBe(true);
+    if (Exit.isFailure(guestResult)) {
+      expect(guestResult.cause.reasons[0]).toMatchObject({
+        _tag: "Fail",
+        error: { _tag: "UnauthorizedError" },
+      });
+    }
 
-    expect("streamAssetId" in item).toBe(false)
-    expect(JSON.stringify(item)).not.toContain("secret-bunny-guid-123")
-  })
-})
+    const memberResult = await Effect.runPromiseExit(
+      checkPolicy(member, annotations),
+    );
+    expect(Exit.isFailure(memberResult)).toBe(true);
+    if (Exit.isFailure(memberResult)) {
+      expect(memberResult.cause.reasons[0]).toMatchObject({
+        _tag: "Fail",
+        error: { _tag: "ForbiddenError" },
+      });
+    }
+
+    const adminResult = await Effect.runPromiseExit(
+      checkPolicy(admin, annotations),
+    );
+    expect(Exit.isSuccess(adminResult)).toBe(true);
+  });
+
+  it("never exposes streamAssetId in public video summaries or list items", () => {
+    const video = makeVideo();
+    const summary = toPublicVideo(video);
+    const listItem = toListVideoResponse(video, true);
+
+    expect("streamAssetId" in summary).toBe(false);
+    expect("streamAssetId" in listItem).toBe(false);
+    expect(listItem.canAccess).toBe(true);
+    expect(listItem.id).toBe(video.id);
+  });
+});

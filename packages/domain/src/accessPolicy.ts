@@ -1,194 +1,78 @@
-import type {
-  AccessReason,
-  CatalogVideoItem,
-  PlanId,
-  PublicVideoSummary,
-  PublishStatus,
-  StreamAssetId,
-  SubscriptionId,
-  SubscriptionSource,
-  TopicId,
-  UserId,
-  VideoId,
-  Viewer,
-  ViewerEntitlements,
-} from "./schemas"
+import { Context, Data, Effect, Option } from "effect";
+import { ForbiddenError, UnauthorizedError } from "./errors";
+import type { UserId, Video, Viewer } from "./schemas";
 
-export interface DomainSubscription {
-  readonly id: SubscriptionId
-  readonly userId: UserId
-  readonly planId: PlanId
-  readonly startsAt: Date
-  readonly expiresAt: Date
-  readonly source: SubscriptionSource
-  readonly externalRef: string
-  readonly createdAt: Date
-}
+export type PolicyAction = Data.TaggedEnum<{
+  readonly AdminGiftSub: {};
+  readonly TopicCreate: {};
+  readonly TopicUpdate: {};
+  readonly TopicDelete: {};
+  readonly VideoWatch: { readonly video: Video };
+  readonly MessageDelete: { readonly authorId: UserId };
+}>;
+export const PolicyAction = Data.taggedEnum<PolicyAction>();
 
-export interface DomainVideo {
-  readonly id: VideoId
-  readonly topicId: TopicId
-  readonly uploadedByUserId: UserId
-  readonly slug: string
-  readonly title: string
-  readonly description: string
-  readonly durationSeconds: number
-  readonly thumbnailUrl: string
-  readonly streamAssetId: StreamAssetId
-  readonly publishStatus: PublishStatus
-  readonly allowGuest: boolean
-  readonly viewCount: number
-  readonly createdAt: Date
-  readonly publishedAt: Date | null
-}
-
-export interface VideoWithPlans {
-  readonly video: DomainVideo
-  readonly requiredPlanIds: ReadonlyArray<PlanId>
-}
-
-export type VideoAccessPolicyReason = AccessReason | "not_published"
-
-export interface VideoAccessPolicyDecision {
-  readonly canAccess: boolean
-  readonly reason: VideoAccessPolicyReason
-}
+export class RequiredPolicy extends Context.Service<
+  RequiredPolicy,
+  PolicyAction
+>()("@repo/domain/RequiredPolicy") {}
 
 /**
- * Checks whether a subscription is active at the given instant `[startsAt, expiresAt)`.
+ * Central pure authorization check for actions across domain, handlers, and UI.
  */
-export const isSubscriptionActiveAt = (subscription: DomainSubscription, at: Date): boolean => {
-  const time = at.getTime()
-  return subscription.startsAt.getTime() <= time && time < subscription.expiresAt.getTime()
-}
+export const can = (viewer: Viewer, action: PolicyAction): boolean =>
+  PolicyAction.$match(action, {
+    AdminGiftSub: () => isAdminOrOwner(viewer),
+    TopicCreate: () => isAdminOrOwner(viewer),
+    TopicUpdate: () => isAdminOrOwner(viewer),
+    TopicDelete: () => isAdminOrOwner(viewer),
+    VideoWatch: ({ video }) => evaluateVideoAccess(video, viewer),
+    MessageDelete: ({ authorId }) =>
+      viewer._tag !== "AnonymousUser" &&
+      (viewer.id === authorId || isAdminOrOwner(viewer)),
+  });
 
 /**
- * Evaluates membership-tier entitlements for a viewer at a given instant:
- * - Guest & free member: free published videos only
- * - Spirit Member (`spirit`): all published videos
- * - Soul Member (`soul`): all published videos + personal owner messaging & meetings
+ * Effectful authorization guard for backend handlers.
  */
-export const evaluateViewerEntitlements = (
+export const authorize = (
   viewer: Viewer,
-  activeSubscriptions: ReadonlyArray<DomainSubscription>,
-  at: Date
-): ViewerEntitlements => {
-  if (viewer.kind === "guest") {
-    return {
-      tier: "guest",
-      canWatchAllPublishedVideos: false,
-      canMessageOwners: false,
-      canBookOwnerMeetings: false,
-    }
-  }
-
-  const activePlanIds: ReadonlySet<string> = new Set(
-    activeSubscriptions
-      .filter(
-        (subscription) =>
-          subscription.userId === viewer.user.id && isSubscriptionActiveAt(subscription, at)
-      )
-      .map((subscription) => subscription.planId)
-  )
-
-  if (activePlanIds.has("soul")) {
-    return {
-      tier: "soul",
-      canWatchAllPublishedVideos: true,
-      canMessageOwners: true,
-      canBookOwnerMeetings: true,
-    }
-  }
-
-  if (activePlanIds.has("spirit")) {
-    return {
-      tier: "spirit",
-      canWatchAllPublishedVideos: true,
-      canMessageOwners: false,
-      canBookOwnerMeetings: false,
-    }
-  }
-
-  return {
-    tier: "free_member",
-    canWatchAllPublishedVideos: false,
-    canMessageOwners: false,
-    canBookOwnerMeetings: false,
-  }
-}
+  action: PolicyAction,
+  message = "You do not have permission to perform this action.",
+): Effect.Effect<void, ForbiddenError> =>
+  can(viewer, action)
+    ? Effect.void
+    : Effect.fail(new ForbiddenError({ message }));
 
 /**
  * Evaluates whether a viewer may access a video based on publish status,
  * guest allowance, and active subscription plan grants.
  */
-export const evaluateVideoAccess = (
-  videoWithPlans: VideoWithPlans,
+const evaluateVideoAccess = (video: Video, viewer: Viewer): boolean => {
+  if (video.publishStatus !== "published") return false;
+  if (video.allowGuest) return true;
+  if (viewer._tag !== "UserWithSubscription") return false;
+
+  return video.requiredPlanIds.some(
+    (planId) => viewer.activeSubscription.planId === planId,
+  );
+};
+
+const isAdminOrOwner = (viewer: Viewer): boolean =>
+  viewer._tag !== "AnonymousUser" &&
+  (viewer.role === "owner" || viewer.role === "admin");
+
+export const checkPolicy = (
   viewer: Viewer,
-  activeSubscriptions: ReadonlyArray<DomainSubscription>,
-  at: Date
-): VideoAccessPolicyDecision => {
-  if (videoWithPlans.video.publishStatus !== "published") {
-    return { canAccess: false, reason: "not_published" }
-  }
+  annotations: Context.Context<never>,
+): Effect.Effect<void, UnauthorizedError | ForbiddenError> =>
+  Effect.gen(function* () {
+    const policy = Context.getOption(annotations, RequiredPolicy);
+    if (Option.isNone(policy)) return;
 
-  if (videoWithPlans.video.allowGuest) {
-    return { canAccess: true, reason: "guest_allowed" }
-  }
+    if (viewer._tag === "AnonymousUser") {
+      return yield* new UnauthorizedError({ message: "Sign in required." });
+    }
 
-  if (viewer.kind === "guest") {
-    return { canAccess: false, reason: "sign_in_required" }
-  }
-
-  const activePlanIds: ReadonlySet<string> = new Set(
-    activeSubscriptions
-      .filter(
-        (subscription) =>
-          subscription.userId === viewer.user.id && isSubscriptionActiveAt(subscription, at)
-      )
-      .map((subscription) => subscription.planId)
-  )
-
-  const hasMatchingPlan = videoWithPlans.requiredPlanIds.some((planId) =>
-    activePlanIds.has(planId)
-  )
-
-  if (hasMatchingPlan) {
-    return { canAccess: true, reason: "active_subscription" }
-  }
-
-  return { canAccess: false, reason: "subscription_required" }
-}
-
-/**
- * Maps an internal `VideoWithPlans` to a public/member-safe summary.
- * Explicitly omits `streamAssetId`.
- */
-export const toPublicVideoSummary = (videoWithPlans: VideoWithPlans): PublicVideoSummary => {
-  const { video, requiredPlanIds } = videoWithPlans
-  return {
-    id: video.id,
-    topicId: video.topicId,
-    slug: video.slug,
-    title: video.title,
-    description: video.description,
-    durationSeconds: video.durationSeconds,
-    thumbnailUrl: video.thumbnailUrl,
-    publishStatus: video.publishStatus,
-    allowGuest: video.allowGuest,
-    viewCount: video.viewCount,
-    publishedAt: video.publishedAt ? video.publishedAt.toISOString() : null,
-    requiredPlanIds: [...requiredPlanIds],
-  }
-}
-
-/**
- * Maps a published `VideoWithPlans` and its evaluated policy decision into a catalog item.
- */
-export const toCatalogVideoItem = (
-  videoWithPlans: VideoWithPlans,
-  decision: { readonly canAccess: boolean; readonly reason: AccessReason }
-): CatalogVideoItem => ({
-  ...toPublicVideoSummary(videoWithPlans),
-  canAccess: decision.canAccess,
-  accessReason: decision.reason,
-})
+    yield* authorize(viewer, policy.value);
+  });

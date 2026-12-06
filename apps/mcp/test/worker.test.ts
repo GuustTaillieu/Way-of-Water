@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { HealthResponseSchema, UserSchema } from "@repo/contracts/api"
-import { UserId } from "@repo/domain"
+import { HealthResponseSchema } from "@repo/contracts/api"
+import { UserId, UserSchema } from "@repo/domain"
 import { DateTime, Effect, Schema } from "effect"
 import { McpClient, McpProtocol } from "effect/ai"
 import { FetchHttpClient } from "effect/http"
@@ -30,7 +30,7 @@ const waitForEndpoint = async (stdout: ReadableStream<Uint8Array>) => {
 
 test("serves tool discovery and concurrent calls through Wrangler", async () => {
   const createdAt = "2026-01-02T03:04:05.000Z"
-  const user = { id: Schema.decodeUnknownSync(UserId)("user-42"), displayName: "Ada", email: "ada@example.test", role: "member" as const, createdAt }
+  const user = { _tag: "User" as const, id: Schema.decodeUnknownSync(UserId)("user-42"), displayName: "Ada", email: "ada@example.test", role: "member" as const, createdAt }
   const paths: string[] = []
   const state = await mkdtemp(join(tmpdir(), "effect-mcp-test-"))
   const api = Bun.serve({

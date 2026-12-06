@@ -1,5 +1,12 @@
 # Repository instructions
 
+## Effect v4
+
+Follow the [Effect v4 skill](.claude/skills/effect-v4/SKILL.md) when working with
+Effect v4 APIs—inspect the installed source and `ai-docs` in
+`node_modules/effect` (and workspace `node_modules/@effect/*`) rather than
+guessing or relying on outdated v3 patterns.
+
 ## Effect Atom
 
 Follow the [Effect Atom skill](.agents/skills/effect-atom/SKILL.md) when working

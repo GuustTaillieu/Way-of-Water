@@ -1,0 +1,118 @@
+Project way_of_water_v1 {
+  database_type: 'PostgreSQL'
+}
+
+Table users {
+  id text [pk]
+  email text [unique, not null]
+  display_name text [not null]
+  role text [not null, default: 'member', note: 'owner | admin | member']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table subscription_plans {
+  id text [pk, note: 'e.g. pro, family, diamond']
+  display_name text [not null]
+  is_active boolean [not null, default: true]
+}
+
+Table subscriptions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id text [not null, ref: > users.id]
+  plan_id text [not null, ref: > subscription_plans.id]
+  starts_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  source text [not null, note: 'stripe | admin_gift']
+  external_ref text [not null, default: '']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table subscription_gifts {
+  subscription_id uuid [pk, ref: - subscriptions.id]
+  gifted_by_user_id text [not null, ref: > users.id]
+  reason text [not null, default: '']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table topics {
+  id text [pk]
+  slug text [unique, not null]
+  name text [not null]
+  description text [not null]
+}
+
+Table videos {
+  id text [pk]
+  topic_id text [not null, ref: > topics.id]
+  uploaded_by_user_id text [not null, ref: > users.id]
+  slug text [unique, not null]
+  title text [not null]
+  description text [not null]
+  duration_seconds integer [not null]
+  thumbnail_url text [not null]
+  stream_asset_id text [not null]
+  publish_status text [not null, default: 'draft', note: 'draft | published']
+  allow_guest boolean [not null, default: false]
+  view_count integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  published_at timestamptz
+}
+
+Table video_plan_access {
+  video_id text [not null, ref: > videos.id]
+  plan_id text [not null, ref: > subscription_plans.id]
+
+  Indexes {
+    (video_id, plan_id) [pk]
+  }
+}
+
+Table video_progress {
+  user_id text [not null, ref: > users.id]
+  video_id text [not null, ref: > videos.id]
+  progress_seconds integer [not null, default: 0]
+  last_watched_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, video_id) [pk]
+  }
+}
+
+Table liked_videos {
+  user_id text [not null, ref: > users.id]
+  video_id text [not null, ref: > videos.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, video_id) [pk]
+  }
+}
+
+Table watch_later_videos {
+  user_id text [not null, ref: > users.id]
+  video_id text [not null, ref: > videos.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, video_id) [pk]
+  }
+}
+
+Table discussion_threads {
+  id uuid [pk, default: `gen_random_uuid()`]
+  topic_id text [not null, ref: > topics.id]
+  video_id text [unique, ref: > videos.id]
+  kind text [not null, note: 'general | video']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table discussion_messages {
+  id uuid [pk, default: `gen_random_uuid()`]
+  thread_id uuid [not null, ref: > discussion_threads.id]
+  author_id text [not null, ref: > users.id]
+  parent_message_id uuid [ref: > discussion_messages.id]
+  for_team boolean [not null, default: false]
+  video_timestamp_seconds integer
+  body text [not null]
+  created_at timestamptz [not null, default: `now()`]
+}

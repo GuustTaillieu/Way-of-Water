@@ -7,7 +7,7 @@ import { makeApiClient } from "../src/services/api"
 
 const origin = new URL("http://api.test")
 const timestamp = "2026-01-02T03:04:05.000Z"
-const user = { id: "user-42", displayName: "Ada", email: "ada@example.test", role: "member" as const, createdAt: timestamp }
+const user = { _tag: "User" as const, id: "user-42", displayName: "Ada", email: "ada@example.test", role: "member" as const, createdAt: timestamp }
 
 const fetchWith = (respond: (request: Request) => Response | Promise<Response>) => Object.assign(
   async (...[input, init]: Parameters<typeof globalThis.fetch>) => respond(new Request(input, init)),
@@ -82,12 +82,12 @@ test("returns useful tool errors without including upstream error messages", asy
       client.callTool({ name: "health" }),
     ]),
     (request) => new URL(request.url).pathname === "/api/users/user-43"
-      ? Response.json({ _tag: "UserNotFoundError", id: "user-43", message: "internal details" }, { status: 404 })
+      ? Response.json({ _tag: "NotFoundError", resource: "user", id: "user-43" }, { status: 404 })
       : new Response("internal details", { status: 503 }),
   )
   expect(results.map((result) => result.isError)).toEqual([true, true])
   expect(results.map((result) => result.content)).toEqual([
-    [{ type: "text", text: "User not found: user-43" }],
+    [{ type: "text", text: "{\"_tag\":\"NotFoundError\",\"resource\":\"user\",\"id\":\"user-43\"}" }],
     [{ type: "text", text: "The API is unavailable." }],
   ])
 })

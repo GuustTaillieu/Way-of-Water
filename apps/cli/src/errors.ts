@@ -2,7 +2,7 @@ import { Cause, Console, Data, Effect, Runtime, Schema } from "effect"
 import { CliError, CliOutput } from "effect/cli"
 import { HttpClient, HttpClientError } from "effect/http"
 import { HttpApiError } from "effect/http-api"
-import { DatabaseConnectionError, UserCreationError, UserNotFoundError } from "@repo/domain"
+import { ConflictError, DatabaseConnectionError, ForbiddenError, NotFoundError } from "@repo/domain"
 
 export class CliFailure extends Data.TaggedError("CliFailure")<{
   readonly exitCode: number
@@ -20,10 +20,14 @@ function describeFailure(error: unknown) {
     const message = error._tag === "ShowHelp" ? "" : CliOutput.defaultFormatter().formatCliError(error)
     return new CliFailure({ exitCode: 2, message })
   }
-  if (error instanceof UserNotFoundError) {
-    return new CliFailure({ exitCode: 3, message: "User not found." })
+  if (error instanceof NotFoundError) {
+    return new CliFailure({ exitCode: 3, message: "Resource not found." })
   }
-  if (error instanceof UserCreationError || error instanceof HttpApiError.BadRequestProblem) {
+  if (
+    error instanceof ConflictError ||
+    error instanceof ForbiddenError ||
+    error instanceof HttpApiError.BadRequestProblem
+  ) {
     return new CliFailure({ exitCode: 4, message: "The API rejected the request." })
   }
   if (error instanceof DatabaseConnectionError) {

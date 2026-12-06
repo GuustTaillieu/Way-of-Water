@@ -235,9 +235,8 @@ effect-worker-mono/
 │   ├── db/                   # PgMigrator migrations, Effect Config, connect, queries
 │   ├── cloudflare/           # Worker adapter and binding wrappers
 │   └── ai/                   # AI operations, examples, and evals
-├── .agents/skills/           # Agent skills: effect-atom
-├── .claude/skills/           # Agent skill: effect-v4
-└── repos/effect/             # Vendored Effect source, for reference
+├── .agents/skills/           # Agent skills: effect-atom, ui-sdk
+└── .claude/skills/           # Agent skill: effect-v4
 ```
 
 ## Scripts
@@ -257,10 +256,10 @@ push and pull request to `main`.
 ## Working with agents
 
 [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) cover the commands, the
-package layout, where new code goes, and which skill to follow for Effect Atom
-and UI SDK work. Effect v4's web docs lag behind the code, so the effect-v4
-skill points agents at real source: the installed `node_modules/effect` is
-the exact version in use, and `repos/effect` is an older vendored snapshot.
+package layout, where new code goes, and which skills to follow for Effect v4,
+Effect Atom, and UI SDK work. Effect v4's web docs lag behind the code, so the
+`effect-v4` skill points agents directly at the installed `node_modules/effect`
+(and `node_modules/@effect/*`) source and `ai-docs` for the exact version in use.
 
 ## Tech stack
 

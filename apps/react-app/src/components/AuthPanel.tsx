@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react"
-import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useState, type SubmitEventHandler } from "react"
+import { useAtom } from "@effect/atom-react"
 import { Exit, Option } from "effect"
 import { AsyncResult, Atom } from "effect/reactivity"
 import {
@@ -7,35 +7,28 @@ import {
   Button,
   Card,
   Chip,
+  FieldError,
   Input,
   Label,
   Spinner,
   Tabs,
   TextField,
 } from "@heroui/react"
-import type { ViewerTier } from "@repo/domain"
-import { authActionAtom, entitlementsAtom } from "@/atoms"
+import { SigninPayloadSchema, SignupPayloadSchema } from "@repo/domain"
+import { authActionAtom } from "@/atoms"
 import { authClient } from "@/lib/auth-client"
-
-const TIER_LABELS: Readonly<Record<ViewerTier, string>> = {
-  guest: "Guest",
-  free_member: "Regular Member",
-  spirit: "Spirit Member",
-  soul: "Soul Member",
-}
+import { validateWithSchema } from "../features/shared/lib/validateSchema"
 
 export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () => void }) {
   const session = authClient.useSession()
-  const entitlementsResult = useAtomValue(entitlementsAtom)
-  const refreshEntitlements = useAtomRefresh(entitlementsAtom)
   const [authResult, runAuthAction] = useAtom(authActionAtom, { mode: "promiseExit" })
 
   const [mode, setMode] = useState<"signin" | "signup">("signin")
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, readonly string[]>>>({})
 
-  const entitlements = Option.getOrUndefined(AsyncResult.value(entitlementsResult))
   const submitting = AsyncResult.isWaiting(authResult)
   const errorMessage = Option.getOrNull(
     Option.map(AsyncResult.error(authResult), (err) => err.message)
@@ -43,7 +36,6 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
 
   const refreshAfterAuth = async () => {
     await session.refetch()
-    refreshEntitlements()
     onSessionChanged()
   }
 
@@ -60,14 +52,24 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
     }
   }
 
-  const handleSignIn = (event: FormEvent) => {
+  const handleSignIn: SubmitEventHandler = async (event) => {
     event.preventDefault()
-    void submitAuth({ kind: "signIn", email, password }, true)
+    const res = await validateWithSchema(SigninPayloadSchema, { email, password })
+    if (res.ok) {
+      void submitAuth({ kind: "signIn", email, password }, true)
+    } else {
+      setFieldErrors(res.fieldErrors)
+    }
   }
-
-  const handleSignUp = (event: FormEvent) => {
+  
+  const handleSignUp: SubmitEventHandler = async (event) => {
     event.preventDefault()
-    void submitAuth({ kind: "signUp", name, email, password }, true)
+    const res = await validateWithSchema(SignupPayloadSchema, { name, email, password })
+    if (res.ok) {
+      void submitAuth({ kind: "signUp", name, email, password }, true)
+    } else {
+      setFieldErrors(res.fieldErrors)
+    }
   }
 
   const handleSignOut = () => {
@@ -96,16 +98,6 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
               <Chip size="sm" variant="soft" color="accent">
                 <Chip.Label>Role: {user.role}</Chip.Label>
               </Chip>
-              {entitlements ? (
-                <Chip size="sm" variant="soft" color="success">
-                  <Chip.Label>{TIER_LABELS[entitlements.tier]}</Chip.Label>
-                </Chip>
-              ) : null}
-              {entitlements?.canMessageOwners ? (
-                <Chip size="sm" variant="soft">
-                  <Chip.Label>Owner messages & meetings</Chip.Label>
-                </Chip>
-              ) : null}
             </div>
             <Card.Description>{user.email}</Card.Description>
           </div>
@@ -198,6 +190,9 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
                 />
+                <FieldError>
+                  {fieldErrors.name}
+                </FieldError>
               </TextField>
               <TextField>
                 <Label>Email</Label>
@@ -208,6 +203,9 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                 />
+                <FieldError>
+                  {fieldErrors.email}
+                </FieldError>
               </TextField>
               <TextField>
                 <Label>Password</Label>
@@ -219,6 +217,9 @@ export function AuthPanel({ onSessionChanged }: { readonly onSessionChanged: () 
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min. 8 characters"
                 />
+                <FieldError>
+                  {fieldErrors.password}
+                </FieldError>
               </TextField>
               <Button type="submit" variant="primary" isDisabled={submitting}>
                 {submitting ? "Creating…" : "Create account"}

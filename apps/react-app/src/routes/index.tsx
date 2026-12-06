@@ -4,8 +4,8 @@ import { Cause, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { createFileRoute } from "@tanstack/react-router"
 import { Alert, Button, Card, Chip, Separator, Spinner } from "@heroui/react"
-import type { AccessReason, CatalogVideoItem } from "@repo/domain"
-import { catalogVideosAtom, topicsAtom } from "@/atoms"
+import type { PublicVideo, TopicId } from "@repo/domain"
+import { topicsAtom, videosAtom } from "@/atoms"
 import { AuthPanel } from "@/components/AuthPanel"
 
 export const Route = createFileRoute("/")({
@@ -16,22 +16,6 @@ const formatDuration = (durationSeconds: number): string => {
   const minutes = Math.floor(durationSeconds / 60)
   const seconds = durationSeconds % 60
   return `${minutes}:${String(seconds).padStart(2, "0")}`
-}
-
-const ACCESS_LABELS: Readonly<Record<AccessReason, string>> = {
-  guest_allowed: "Free practice",
-  active_subscription: "Included in your membership",
-  sign_in_required: "Locked · Sign in or upgrade",
-  subscription_required: "Locked · Spirit or Soul membership required",
-}
-
-const ACCESS_CHIP_COLORS: Readonly<
-  Record<AccessReason, "success" | "accent" | "warning" | "default">
-> = {
-  guest_allowed: "success",
-  active_subscription: "accent",
-  sign_in_required: "warning",
-  subscription_required: "warning",
 }
 
 function LockIcon() {
@@ -54,7 +38,7 @@ function VideoCard({
   video,
   topicName,
 }: {
-  readonly video: CatalogVideoItem
+  readonly video: PublicVideo
   readonly topicName: string
 }) {
   const isLocked = !video.canAccess
@@ -82,8 +66,8 @@ function VideoCard({
       </Card.Header>
 
       <Card.Footer className="flex flex-wrap items-center justify-between gap-2 pt-3">
-        <Chip size="sm" variant="soft" color={ACCESS_CHIP_COLORS[video.accessReason]}>
-          <Chip.Label>{ACCESS_LABELS[video.accessReason]}</Chip.Label>
+        <Chip size="sm" variant="soft" color={video.canAccess ? "success" : "warning"}>
+          <Chip.Label>{video.canAccess ? "Available" : "Membership required"}</Chip.Label>
         </Chip>
         <span className="text-xs text-muted">
           {video.canAccess ? "Ready to practice" : "Upgrade to Spirit or Soul"}
@@ -94,12 +78,12 @@ function VideoCard({
 }
 
 function HomePage() {
-  const [selectedTopicSlug, setSelectedTopicSlug] = useState<string | undefined>(undefined)
+  const [selectedTopicId, setSelectedTopicId] = useState<TopicId | undefined>(undefined)
 
   const topicsResult = useAtomValue(topicsAtom)
-  const videosAtom = catalogVideosAtom(selectedTopicSlug)
-  const videosResult = useAtomValue(videosAtom)
-  const refreshVideos = useAtomRefresh(videosAtom)
+  const currentVideosAtom = videosAtom(selectedTopicId)
+  const videosResult = useAtomValue(currentVideosAtom)
+  const refreshVideos = useAtomRefresh(currentVideosAtom)
 
   const topics = Option.getOrElse(AsyncResult.value(topicsResult), () => [])
   const videosOption = AsyncResult.value(videosResult)
@@ -127,8 +111,8 @@ function HomePage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            variant={selectedTopicSlug === undefined ? "primary" : "secondary"}
-            onPress={() => setSelectedTopicSlug(undefined)}
+            variant={selectedTopicId === undefined ? "primary" : "secondary"}
+            onPress={() => setSelectedTopicId(undefined)}
           >
             All practices
           </Button>
@@ -136,8 +120,8 @@ function HomePage() {
             <Button
               key={topic.id}
               size="sm"
-              variant={selectedTopicSlug === topic.slug ? "primary" : "secondary"}
-              onPress={() => setSelectedTopicSlug(topic.slug)}
+              variant={selectedTopicId === topic.id ? "primary" : "secondary"}
+              onPress={() => setSelectedTopicId(topic.id)}
             >
               {topic.name}
             </Button>

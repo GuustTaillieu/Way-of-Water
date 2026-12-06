@@ -4,7 +4,7 @@ import { Reactivity } from "effect/reactivity"
 import { SqlClient, type SqlConnection, Statement } from "effect/sql"
 import { AuthSession } from "@repo/db/auth"
 import { Database } from "@repo/db/database"
-import { DatabaseConnectionError } from "@repo/domain"
+import { AnonymousUserSchema, DatabaseConnectionError } from "@repo/domain"
 import { makeWorker } from "../worker/runtime"
 
 const ctx = {
@@ -24,7 +24,7 @@ const request = (path: string, calls: ReadonlyArray<ReturnType<typeof rpc>>, sig
   })
 
 const guestAuthLayer = Layer.succeed(AuthSession, {
-  resolveViewer: () => Effect.succeed({ kind: "guest" as const }),
+  resolveCurrentUser: () => Effect.succeed(AnonymousUserSchema.make({})),
   handleRequest: () =>
     Effect.succeed(new Response(JSON.stringify({ ok: true }), { status: 200 })),
 })
@@ -57,19 +57,18 @@ it("routes RPC POSTs and rejects invalid payloads before opening Postgres", asyn
   const worker = makeWorker(database, guestAuthLayer)
 
   const wrongMethod = await worker.fetch(new Request("https://rpc.test/rpc"), {}, ctx)
-  const wrongPath = await worker.fetch(request("/other", [rpc("1", "listUsers", null)]), {}, ctx)
+  const wrongPath = await worker.fetch(request("/other", [rpc("1", "listUsers", {})]), {}, ctx)
   expect(wrongMethod.status).toBe(404)
   expect(wrongPath.status).toBe(404)
 
   const invalid = await worker.fetch(request("/rpc", [
-    rpc("2", "createUser", { email: "invalid", name: "Grace" }),
-    rpc("3", "createUser", { email: "grace@example.com", name: "" }),
-    rpc("4", "getUser", { id: "" }),
-    rpc("5", "unknown", null),
+    rpc("2", "getUser", { id: "" }),
+    rpc("3", "listVideos", { topicId: "" }),
+    rpc("4", "unknown", null),
   ]), {}, ctx)
 
   expect(invalid.status).toBe(200)
-  expect(await invalid.json()).toEqual(["2", "3", "4", "5"].map((requestId) =>
+  expect(await invalid.json()).toEqual(["2", "3", "4"].map((requestId) =>
     expect.objectContaining({
       _tag: "Exit",
       requestId,
@@ -103,14 +102,14 @@ it("opens and releases a distinct connection for each overlapping call and batch
   const worker = makeWorker(database, guestAuthLayer)
   expect(opened).toBe(0)
 
-  const batch = worker.fetch(request("/rpc", [rpc("1", "listUsers", null), rpc("2", "listUsers", null)]), {}, ctx)
+  const batch = worker.fetch(request("/rpc", [rpc("1", "listUsers", {}), rpc("2", "listUsers", {})]), {}, ctx)
   const single = worker.fetch(request("/rpc/", [rpc("3", "getUser", { id: "user-1" })]), {}, ctx)
   await Effect.runPromise(Deferred.await(allOpened))
   expect(closed).toEqual([])
 
   await Effect.runPromise(Deferred.succeed(finish, undefined))
   const [batchResponse, singleResponse] = await Promise.all([batch, single])
-  const wireUser = { ...user, createdAt: user.createdAt.toISOString() }
+  const wireUser = { _tag: "User", ...user, createdAt: user.createdAt.toISOString() }
   const listResult = { _tag: "Success", value: { users: [wireUser], total: 1 } }
   expect(batchResponse.status).toBe(200)
   expect(await batchResponse.json()).toEqual(expect.arrayContaining([
@@ -135,12 +134,13 @@ it("encodes acquisition failures on all database-backed procedures and releases 
   const worker = makeWorker(database, guestAuthLayer)
 
   const response = await worker.fetch(request("/rpc", [
-    rpc("1", "listUsers", null),
+    rpc("1", "listUsers", {}),
     rpc("2", "getUser", { id: "user-1" }),
-    rpc("3", "createUser", { email: "grace@example.com", name: "Grace" }),
+    rpc("3", "listTopics", {}),
+    rpc("4", "listVideos", {}),
   ]), {}, ctx)
   expect(response.status).toBe(200)
-  expect(await response.json()).toEqual(expect.arrayContaining(["1", "2", "3"].map((requestId) => ({
+  expect(await response.json()).toEqual(expect.arrayContaining(["1", "2", "3", "4"].map((requestId) => ({
     _tag: "Exit",
     requestId,
     exit: {
@@ -148,7 +148,7 @@ it("encodes acquisition failures on all database-backed procedures and releases 
       cause: [{ _tag: "Fail", error: { _tag: "DatabaseConnectionError", message: error.message } }],
     },
   }))))
-  expect(closed).toBe(3)
+  expect(closed).toBe(4)
 })
 
 it("releases the connection when an in-flight RPC request is aborted", async () => {
@@ -160,7 +160,7 @@ it("releases the connection when an in-flight RPC request is aborted", async () 
   }))
   const worker = makeWorker(database, guestAuthLayer)
   const abort = new AbortController()
-  const response = worker.fetch(request("/rpc", [rpc("1", "listUsers", null)], abort.signal), {}, ctx)
+  const response = worker.fetch(request("/rpc", [rpc("1", "listUsers", {})], abort.signal), {}, ctx)
 
   await Effect.runPromise(Deferred.await(querying))
   expect(await Effect.runPromise(Deferred.isDone(released))).toBe(false)

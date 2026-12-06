@@ -1,3 +1,8 @@
-export { HealthGroup, HealthResponseSchema, type HealthResponse } from "./health"
-export { UserSchema, UsersGroup, UsersListSchema, type User, type UsersList } from "./users"
-export { CatalogGroup } from "./catalog"
+export {
+  HealthGroup,
+  HealthResponseSchema,
+  type HealthResponse,
+} from "./health";
+export { UsersGroup } from "./users";
+export { TopicsGroup } from "./topics";
+export { VideosGroup } from "./videos";

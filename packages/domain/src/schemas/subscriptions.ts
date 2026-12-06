@@ -12,13 +12,13 @@ export const SubscriptionSchema = S.Struct({
   id: SubscriptionId,
   userId: UserId,
   planId: PlanId,
-  startsAt: S.String,
-  expiresAt: S.String,
+  startsAt: S.DateFromString,
+  expiresAt: S.DateFromString,
   source: SubscriptionSource,
   externalRef: S.String,
-  createdAt: S.String,
+  createdAt: S.DateFromString,
 })
-export type SubscriptionDto = typeof SubscriptionSchema.Type
+export type Subscription = typeof SubscriptionSchema.Type
 
 export const SubscriptionGiftSchema = S.Struct({
   subscriptionId: SubscriptionId,
@@ -26,8 +26,10 @@ export const SubscriptionGiftSchema = S.Struct({
   reason: S.String,
   createdAt: S.String,
 })
-export type SubscriptionGiftDto = typeof SubscriptionGiftSchema.Type
+export type SubscriptionGift = typeof SubscriptionGiftSchema.Type
 
+
+// Payloads
 export const GiftSubscriptionPayloadSchema = S.Struct({
   userId: UserId,
   planId: PlanId,
@@ -37,14 +39,4 @@ export const GiftSubscriptionPayloadSchema = S.Struct({
 })
 export type GiftSubscriptionPayload = typeof GiftSubscriptionPayloadSchema.Type
 
-export const ViewerTiers = ["guest", "free_member", "spirit", "soul"] as const
-export const ViewerTier = S.Literals(ViewerTiers)
-export type ViewerTier = typeof ViewerTier.Type
 
-export const ViewerEntitlementsSchema = S.Struct({
-  tier: ViewerTier,
-  canWatchAllPublishedVideos: S.Boolean,
-  canMessageOwners: S.Boolean,
-  canBookOwnerMeetings: S.Boolean,
-})
-export type ViewerEntitlements = typeof ViewerEntitlementsSchema.Type

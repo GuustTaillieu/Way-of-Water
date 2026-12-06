@@ -1,14 +1,7 @@
 export {
-  UserRpcSchema,
-  UsersListRpcSchema,
   getUser,
   listUsers,
-  createUser,
   UsersRpc,
 } from "./users"
-export {
-  listTopics,
-  listVideos,
-  getEntitlements,
-  CatalogRpc,
-} from "./catalog"
+export { TopicRpc } from "./topics"
+export { VideoRpc } from "./videos"

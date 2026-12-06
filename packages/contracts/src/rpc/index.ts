@@ -1,2 +1,5 @@
-export * from "./procedures"
-export { ViewerRpcMiddleware } from "./middleware"
+export * from "./procedures";
+export {
+  AuthorizeRpcMiddleware,
+  CurrentViewerRpcMiddleware,
+} from "./middleware";

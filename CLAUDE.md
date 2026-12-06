@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The root `package.json` pins Bun 1.4.5 and Effect 4.1.5. Wrangler and
 the Cloudflare dev servers use Node.js.
-Check the installed declarations and source in `node_modules/effect` for the
-exact version in use. The older snapshot in `repos/effect` is historical.
+Follow the [Effect v4 skill](.claude/skills/effect-v4/SKILL.md) and check the
+installed declarations, source, and `ai-docs` in `node_modules/effect` (and
+workspace `node_modules/@effect/*`) for the exact version in use.
 
 ## Commands
 

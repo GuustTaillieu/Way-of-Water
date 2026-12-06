@@ -1,15 +1,35 @@
-import { betterAuth } from "better-auth"
-import { getSessionCookie } from "better-auth/cookies"
-import { Config, ConfigProvider, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Pool } from "pg"
-import { ServiceUnavailableError, UserId, UserRole, type Viewer } from "@repo/domain"
+import { betterAuth } from "better-auth";
+import { getSessionCookie } from "better-auth/cookies";
+import {
+  Config,
+  ConfigProvider,
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+} from "effect";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Pool } from "pg";
+import {
+  AnonymousUserSchema,
+  ServiceUnavailableError,
+  UserId,
+  UserSchema,
+  UserRole,
+  type Viewer,
+  UserWithSubscriptionSchema,
+} from "@repo/domain";
+import { findActiveSubscriptionForUser } from "./queries/subscriptions";
+import { Database } from "./database";
 
 export const createBetterAuth = (options: {
-  readonly pool: Pool
-  readonly secret: string
-  readonly baseURL: string
-  readonly trustedOrigins: ReadonlyArray<string>
+  readonly pool: Pool;
+  readonly secret: string;
+  readonly baseURL: string;
+  readonly trustedOrigins: ReadonlyArray<string>;
 }) =>
   betterAuth({
     database: options.pool,
@@ -77,186 +97,241 @@ export const createBetterAuth = (options: {
         updatedAt: "updated_at",
       },
     },
-  })
+  });
 
 export interface AuthSessionShape {
-  readonly resolveViewer: (headers: Headers) => Effect.Effect<Viewer, ServiceUnavailableError>
-  readonly handleRequest: (request: Request) => Effect.Effect<Response, ServiceUnavailableError>
+  readonly resolveCurrentUser: (
+    headers: Headers,
+  ) => Effect.Effect<Viewer, ServiceUnavailableError, Database>;
+  readonly handleRequest: (
+    request: Request,
+  ) => Effect.Effect<Response, ServiceUnavailableError>;
 }
 
-export class AuthSession extends Context.Service<AuthSession, AuthSessionShape>()(
-  "@repo/db/AuthSession"
-) { }
+export class AuthSession extends Context.Service<
+  AuthSession,
+  AuthSessionShape
+>()("@repo/db/AuthSession") {}
 
-const decodeUserId = Schema.decodeUnknownSync(UserId)
-const decodeUserRole = Schema.decodeUnknownSync(UserRole)
+const decodeUserId = Schema.decodeUnknownSync(UserId);
+const decodeUserRole = Schema.decodeUnknownSync(UserRole);
 
 export const hasSessionCookie = (headers: Headers): boolean =>
-  getSessionCookie(headers) !== null
+  getSessionCookie(headers) !== null;
 
 export const makeAuthSessionLayer = (options: {
-  readonly connectionString: string
-  readonly secret: string
-  readonly baseURL: string
-  readonly trustedOrigins: ReadonlyArray<string>
+  readonly connectionString: string;
+  readonly secret: string;
+  readonly baseURL: string;
+  readonly trustedOrigins: ReadonlyArray<string>;
 }): Layer.Layer<AuthSession, ServiceUnavailableError> =>
   Layer.effect(
     AuthSession,
     Effect.gen(function* () {
       const pool = yield* Effect.acquireRelease(
-        Effect.sync(() => new Pool({ connectionString: options.connectionString, max: 1 })),
-        (pgPool) => Effect.promise(() => pgPool.end())
-      )
+        Effect.sync(
+          () =>
+            new Pool({ connectionString: options.connectionString, max: 1 }),
+        ),
+        (pgPool) => Effect.promise(() => pgPool.end()),
+      );
 
       const auth = createBetterAuth({
         pool,
         secret: options.secret,
         baseURL: options.baseURL,
         trustedOrigins: options.trustedOrigins,
-      })
+      });
 
       return {
-        resolveViewer: (headers) =>
+        resolveCurrentUser: (headers) =>
           Effect.gen(function* () {
             const session = yield* Effect.tryPromise({
               try: () => auth.api.getSession({ headers }),
               catch: () =>
-                new ServiceUnavailableError({ message: "Session verification unavailable." }),
-            })
+                new ServiceUnavailableError({
+                  message: "Session verification unavailable.",
+                }),
+            });
 
             if (!session) {
-              return { kind: "guest" as const }
+              return AnonymousUserSchema.make({});
             }
 
-            const rawRole: unknown = "role" in session.user ? session.user.role : "member"
+            const rawRole: unknown =
+              "role" in session.user ? session.user.role : "member";
             const userId = yield* Effect.try({
               try: () => decodeUserId(session.user.id),
-              catch: () => new ServiceUnavailableError({ message: "Invalid session user ID." }),
-            })
+              catch: () =>
+                new ServiceUnavailableError({
+                  message: "Invalid session user ID.",
+                }),
+            });
             const role = yield* Effect.try({
               try: () => decodeUserRole(rawRole),
-              catch: () => new ServiceUnavailableError({ message: "Invalid session user role." }),
-            })
+              catch: () =>
+                new ServiceUnavailableError({
+                  message: "Invalid session user role.",
+                }),
+            });
 
-            return {
-              kind: "member" as const,
-              user: {
+            const now = yield* DateTime.nowAsDate;
+            const subscription = yield* findActiveSubscriptionForUser(
+              userId,
+              now,
+            ).pipe(
+              Effect.catchTag("DatabaseConnectionError", (error) =>
+                Effect.fail(
+                  new ServiceUnavailableError({ message: error.message }),
+                ),
+              ),
+            );
+
+            if (Option.isSome(subscription)) {
+              return UserWithSubscriptionSchema.make({
                 id: userId,
                 email: session.user.email,
                 displayName: session.user.name,
                 role,
                 createdAt: new Date(session.user.createdAt),
-              },
+                activeSubscription: subscription.value,
+              });
             }
+
+            return UserSchema.make({
+              id: userId,
+              email: session.user.email,
+              displayName: session.user.name,
+              role,
+              createdAt: new Date(session.user.createdAt),
+            });
           }),
 
         handleRequest: (request) =>
           Effect.tryPromise({
             try: () => auth.handler(request),
             catch: () =>
-              new ServiceUnavailableError({ message: "Authentication handler unavailable." }),
+              new ServiceUnavailableError({
+                message: "Authentication handler unavailable.",
+              }),
           }),
-      }
-    })
-  )
+      };
+    }),
+  );
 
-const DEV_DEFAULT_AUTH_SECRET = "local-dev-better-auth-secret-way-of-water-32chars"
+const DEV_DEFAULT_AUTH_SECRET =
+  "local-dev-better-auth-secret-way-of-water-32chars";
 
 const nonEmptyStringConfig = (key: string) =>
   Config.option(Config.String(key)).pipe(
-    Config.map(Option.filter((value) => value.trim().length > 0))
-  )
+    Config.map(Option.filter((value) => value.trim().length > 0)),
+  );
 
 export const makeAuthSessionLayerFromEnv = (options: {
-  readonly connectionString: string
-  readonly env: unknown
-  readonly defaultBaseURL: string
-  readonly defaultTrustedOrigins?: ReadonlyArray<string>
+  readonly connectionString: string;
+  readonly env: unknown;
+  readonly defaultBaseURL: string;
+  readonly defaultTrustedOrigins?: ReadonlyArray<string>;
 }): Layer.Layer<AuthSession, ServiceUnavailableError> =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const environment = yield* nonEmptyStringConfig("ENVIRONMENT")
-      const configuredSecret = yield* Config.option(Config.Redacted("BETTER_AUTH_SECRET"))
+      const environment = yield* nonEmptyStringConfig("ENVIRONMENT");
+      const configuredSecret = yield* Config.option(
+        Config.Redacted("BETTER_AUTH_SECRET"),
+      );
       const nonEmptySecret = Option.filter(
         configuredSecret,
-        (secret) => Redacted.value(secret).trim().length > 0
-      )
-      const configuredBaseURL = yield* nonEmptyStringConfig("BETTER_AUTH_URL")
-      const configuredCorsOrigin = yield* nonEmptyStringConfig("CORS_ORIGIN")
+        (secret) => Redacted.value(secret).trim().length > 0,
+      );
+      const configuredBaseURL = yield* nonEmptyStringConfig("BETTER_AUTH_URL");
+      const configuredCorsOrigin = yield* nonEmptyStringConfig("CORS_ORIGIN");
 
-      const isProduction = Option.contains(environment, "production")
+      const isProduction = Option.contains(environment, "production");
       if (isProduction && Option.isNone(nonEmptySecret)) {
         return yield* new ServiceUnavailableError({
           message: "BETTER_AUTH_SECRET is not configured.",
-        })
+        });
       }
 
       const secret = Option.match(nonEmptySecret, {
         onNone: () => DEV_DEFAULT_AUTH_SECRET,
         onSome: Redacted.value,
-      })
+      });
 
-      const baseURL = Option.getOrElse(configuredBaseURL, () => options.defaultBaseURL)
-      const corsOrigin = Option.getOrElse(configuredCorsOrigin, () => baseURL)
+      const baseURL = Option.getOrElse(
+        configuredBaseURL,
+        () => options.defaultBaseURL,
+      );
+      const corsOrigin = Option.getOrElse(configuredCorsOrigin, () => baseURL);
       const trustedOrigins = Array.from(
         new Set([
           baseURL,
           ...(options.defaultTrustedOrigins ?? []),
-          ...corsOrigin.split(",").map((origin) => origin.trim()).filter(Boolean),
-        ])
-      )
+          ...corsOrigin
+            .split(",")
+            .map((origin) => origin.trim())
+            .filter(Boolean),
+        ]),
+      );
 
       return makeAuthSessionLayer({
         connectionString: options.connectionString,
         secret,
         baseURL,
         trustedOrigins,
-      })
+      });
     }).pipe(
-      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(options.env))),
+      Effect.provide(
+        ConfigProvider.layer(ConfigProvider.fromUnknown(options.env)),
+      ),
       Effect.mapError((error) =>
         error instanceof ServiceUnavailableError
           ? error
-          : new ServiceUnavailableError({ message: "Authentication configuration is invalid." })
-      )
-    )
-  )
+          : new ServiceUnavailableError({
+              message: "Authentication configuration is invalid.",
+            }),
+      ),
+    ),
+  );
 
 export const toWebHeaders = (
-  headersRecord: Readonly<Record<string, string | undefined>>
+  headersRecord: Readonly<Record<string, string | undefined>>,
 ): Headers => {
-  const headers = new Headers()
+  const headers = new Headers();
   for (const [key, value] of Object.entries(headersRecord)) {
     if (value !== undefined) {
-      headers.set(key, value)
+      headers.set(key, value);
     }
   }
-  return headers
-}
+  return headers;
+};
 
 export const makeAuthHttpRoute = (
-  auth: Layer.Layer<AuthSession, ServiceUnavailableError>
+  auth: Layer.Layer<AuthSession, ServiceUnavailableError>,
 ) =>
   HttpRouter.add(
     "*",
     "/api/auth/*",
     Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
+      const request = yield* HttpServerRequest.HttpServerRequest;
       const webRequest = yield* HttpServerRequest.toWeb(request).pipe(
-        Effect.mapError(() => new ServiceUnavailableError({ message: "Invalid auth request." }))
-      )
-      const authSession = yield* AuthSession
-      const webResponse = yield* authSession.handleRequest(webRequest)
-      return HttpServerResponse.fromWeb(webResponse)
+        Effect.mapError(
+          () =>
+            new ServiceUnavailableError({ message: "Invalid auth request." }),
+        ),
+      );
+      const authSession = yield* AuthSession;
+      const webResponse = yield* authSession.handleRequest(webRequest);
+      return HttpServerResponse.fromWeb(webResponse);
     }).pipe(
       Effect.provide(auth, { local: true }),
       Effect.catch((error) =>
         Effect.succeed(
           HttpServerResponse.jsonUnsafe(
             { _tag: error._tag, message: error.message },
-            { status: 503 }
-          )
-        )
-      )
-    )
-  )
+            { status: 503 },
+          ),
+        ),
+      ),
+    ),
+  );

@@ -1,6 +1,6 @@
 import { Deferred, Effect, Layer } from "effect"
 import { AuthSession, Database } from "@repo/db"
-import { DatabaseConnectionError } from "@repo/domain"
+import { AnonymousUserSchema, DatabaseConnectionError } from "@repo/domain"
 import { expect, it, mock } from "bun:test"
 import { makeWorker } from "../src/runtime"
 import { env } from "./support/cloudflare-workers"
@@ -17,7 +17,7 @@ const request = (path: string, init?: RequestInit) =>
   new Request(new URL(path, "https://api.test"), init)
 
 const guestAuthLayer = Layer.succeed(AuthSession, {
-  resolveViewer: () => Effect.succeed({ kind: "guest" as const }),
+  resolveCurrentUser: () => Effect.succeed(AnonymousUserSchema.make({})),
   handleRequest: () =>
     Effect.succeed(new Response(JSON.stringify({ ok: true }), { status: 200 })),
 })
@@ -35,14 +35,14 @@ it("serves liveness, OpenAPI, and router errors from the real entry without read
       "/api/users": {
         get: { responses: { "503": expect.anything() } },
       },
-      "/api/catalog/videos": {
+      "/api/videos": {
         get: { responses: { "200": expect.anything() } },
       },
     },
   })
 
   expect((await get("/api/missing")).status).toBe(404)
-  expect((await get("/api/catalog/videos?topicSlug=")).status).toBe(400)
+  expect((await get("/api/videos?topicId=")).status).toBe(400)
 })
 
 it("acquires and releases a separate database layer for each validated user request", async () => {

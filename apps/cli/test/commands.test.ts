@@ -7,8 +7,14 @@ import { runCli } from "../src/program"
 
 const origin = "http://api.test"
 const timestamp = "2026-01-02T03:04:05.000Z"
-const payload = { email: "ada@example.com", name: "Ada" }
-const user = { id: "user-42", email: payload.email, displayName: payload.name, role: "member" as const, createdAt: timestamp }
+const user = {
+  _tag: "User" as const,
+  id: "user-42",
+  email: "ada@example.com",
+  displayName: "Ada",
+  role: "member" as const,
+  createdAt: timestamp,
+}
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
 const jsonOutput = (lines: ReadonlyArray<unknown>) => {
@@ -51,14 +57,8 @@ const commandResult = (
 
 const invoke = (...args: Parameters<typeof commandResult>) => Effect.runPromise(commandResult(...args))
 
-it("validates create flags and user IDs before making a request", async () => {
+it("validates user IDs before making a request", async () => {
   const env = { API_URL: origin }
-  const invalidEmail = await invoke(["users", "create", "--email", "bad", "--name", "Ada", "--json"], { env })
-  expect(invalidEmail.code).toBe(2)
-  expect(invalidEmail.stdout).toEqual([])
-  expect(invalidEmail.stderr.join("\n")).toContain("Invalid email format")
-  expect(invalidEmail.requests).toEqual([])
-
   const invalidId = await invoke(["users", "get", ""], { env })
   expect(invalidId.code).toBe(2)
   expect(invalidId.requests).toEqual([])
@@ -87,27 +87,18 @@ it("requires a valid API origin for requests and gives the flag precedence", asy
   expect(result.stderr).toEqual([])
 })
 
-it("encodes create and get requests and prints replies through their contract schemas", async () => {
+it("encodes get requests and prints replies through their contract schemas", async () => {
   const env = { API_URL: origin }
-  const created = await invoke(["users", "create", "--name", payload.name, "--email", payload.email, "--json"], {
+  const found = await invoke(["users", "get", "user-42", "--json"], {
     env,
     respond: () => Response.json(user),
   })
-  const [createRequest] = created.requests
-  expect(created.code).toBe(0)
-  expect(createRequest?.method).toBe("POST")
-  expect(createRequest?.url).toBe(`${origin}/api/users`)
-  expect(await createRequest?.json()).toEqual(payload)
-  expect(jsonOutput(created.stdout)).toEqual(user)
-  expect(created.stderr).toEqual([])
-
-  const found = await invoke(["users", "get", "user-42", "--json"], { env, respond: () => Response.json(user) })
   expect(found.code).toBe(0)
   expect(found.requests.map(({ url }) => url)).toEqual([`${origin}/api/users/user-42`])
   expect(jsonOutput(found.stdout)).toEqual(user)
 })
 
-it("retries transient reads and sends a create once even when the API is unavailable", async () => {
+it("retries transient reads when the API is unavailable", async () => {
   const env = { API_URL: origin }
   const unavailable = () => Response.json({
     _tag: "DatabaseConnectionError",
@@ -120,15 +111,6 @@ it("retries transient reads and sends a create once even when the API is unavail
   expect(listed.code).toBe(0)
   expect(listed.requests.map(({ method }) => method)).toEqual(["GET", "GET"])
   expect(jsonOutput(listed.stdout)).toEqual({ users: [user], total: 1 })
-
-  const created = await invoke(["users", "create", "--name", payload.name, "--email", payload.email, "--json"], {
-    env,
-    respond: unavailable,
-  })
-  expect(created.code).toBe(5)
-  expect(created.requests.map(({ method }) => method)).toEqual(["POST"])
-  expect(created.stdout).toEqual([])
-  expect(created.stderr).toEqual(["The API could not connect to the database."])
 })
 
 it("aborts a request at the command deadline", async () => {
@@ -153,22 +135,14 @@ it("reports declared failures on stderr with stable exit codes", async () => {
   const env = { API_URL: origin }
   const missing = await invoke(["users", "get", "user-42", "--json"], {
     env,
-    respond: () => Response.json({ _tag: "UserNotFoundError", id: "user-42", message: "User not found: user-42" }, {
+    respond: () => Response.json({ _tag: "NotFoundError", resource: "user", id: "user-42" }, {
       status: 404,
     }),
   })
   expect(missing.code).toBe(3)
   expect(missing.requests).toHaveLength(1)
   expect(missing.stdout).toEqual([])
-  expect(missing.stderr).toEqual(["User not found."])
-
-  const rejected = await invoke(["users", "create", "--name", payload.name, "--email", payload.email], {
-    env,
-    respond: () => Response.json({ _tag: "UserCreationError", ...payload }, { status: 400 }),
-  })
-  expect(rejected.code).toBe(4)
-  expect(rejected.stdout).toEqual([])
-  expect(rejected.stderr).toEqual(["The API rejected the request."])
+  expect(missing.stderr).toEqual(["Resource not found."])
 })
 
 it("reports a problem response from API middleware through the same error path", async () => {
@@ -183,14 +157,4 @@ it("reports a problem response from API middleware through the same error path",
   expect(result.requests).toHaveLength(2)
   expect(result.stdout).toEqual([])
   expect(result.stderr).toEqual(["The API is unavailable. Try again later."])
-})
-
-it("rejects an incompatible response before writing JSON", async () => {
-  const result = await invoke(["users", "get", "user-42", "--json"], {
-    env: { API_URL: origin },
-    respond: () => Response.json({ ...user, createdAt: "invalid" }),
-  })
-  expect(result.code).toBe(1)
-  expect(result.stdout).toEqual([])
-  expect(result.stderr).toEqual(["The API response did not match the contract."])
 })

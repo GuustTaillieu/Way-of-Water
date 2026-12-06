@@ -1,10 +1,14 @@
-import { Effect } from "effect"
-import { Argument, Command, Flag } from "effect/cli"
-import { UserSchema, UsersListSchema, type User } from "@repo/contracts/api"
-import { CreateUserSchema, UserIdSchema } from "@repo/domain"
-import { printResult } from "../output"
-import { requestApi } from "../services/api"
-import { root } from "./root"
+import { Effect } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import {
+  GetUserResponseSchema,
+  ListUsersResponseSchema,
+  User,
+  UserIdSchema,
+} from "@repo/domain";
+import { printResult } from "../output";
+import { requestApi } from "../services/api";
+import { root } from "./root";
 
 const userLine = (user: User) =>
   [
@@ -13,53 +17,55 @@ const userLine = (user: User) =>
     JSON.stringify(user.displayName),
     user.role,
     user.createdAt.toISOString(),
-  ].join("\t")
+  ].join("\t");
 
-const list = Command.make("list", {}, Effect.fn(function* () {
-  const { apiUrl, json } = yield* root
-  const result = yield* requestApi(apiUrl, (api) => api.users.list())
-  yield* printResult(json, UsersListSchema, result, ({ users }) =>
-    users.length === 0
-      ? "No users found."
-      : ["ID\tEMAIL\tNAME\tROLE\tCREATED AT", ...users.map(userLine)].join("\n")
-  )
-})).pipe(Command.withDescription("List users"))
+const list = Command.make(
+  "list",
+  {
+    limit: Flag.Int("limit").pipe(
+      Flag.withAlias("l"),
+      Flag.withDescription("Limit number of users to return"),
+      Flag.withDefault(20),
+    ),
+    page: Flag.Int("page").pipe(
+      Flag.withAlias("p"),
+      Flag.withDescription("Page number"),
+      Flag.withDefault(1),
+    ),
+  },
+  Effect.fn(function* ({ limit, page }) {
+    const { apiUrl, json } = yield* root;
+    const result = yield* requestApi(apiUrl, (api) =>
+      api.users.list({ query: { limit, page } }),
+    );
+    yield* printResult(json, ListUsersResponseSchema, result, ({ users }) =>
+      users.length === 0
+        ? "No users found."
+        : ["ID\tEMAIL\tNAME\tROLE\tCREATED AT", ...users.map(userLine)].join(
+            "\n",
+          ),
+    );
+  }),
+).pipe(Command.withDescription("List users"));
 
 const get = Command.make(
   "get",
   {
     id: Argument.String("id").pipe(
       Argument.withDescription("User ID"),
-      Argument.withSchema(UserIdSchema)
+      Argument.withSchema(UserIdSchema),
     ),
   },
   Effect.fn(function* ({ id }) {
-    const { apiUrl, json } = yield* root
-    const result = yield* requestApi(apiUrl, (api) => api.users.get({ params: { id } }))
-    yield* printResult(json, UserSchema, result, userLine)
-  })
-).pipe(Command.withDescription("Look up a user by ID"))
-
-const create = Command.make(
-  "create",
-  {
-    email: Flag.String("email").pipe(
-      Flag.withDescription("User email address"),
-      Flag.withSchema(CreateUserSchema.fields.email)
-    ),
-    name: Flag.String("name").pipe(
-      Flag.withDescription("User display name"),
-      Flag.withSchema(CreateUserSchema.fields.name)
-    ),
-  },
-  Effect.fn(function* (payload) {
-    const { apiUrl, json } = yield* root
-    const result = yield* requestApi(apiUrl, (api) => api.users.create({ payload }))
-    yield* printResult(json, UserSchema, result, (user) => `Created user ${userLine(user)}`)
-  })
-).pipe(Command.withDescription("Create a user"))
+    const { apiUrl, json } = yield* root;
+    const result = yield* requestApi(apiUrl, (api) =>
+      api.users.get({ params: { id } }),
+    );
+    yield* printResult(json, GetUserResponseSchema, result, userLine);
+  }),
+).pipe(Command.withDescription("Look up a user by ID"));
 
 export const users = Command.make("users").pipe(
   Command.withDescription("Manage users"),
-  Command.withSubcommands([list, get, create])
-)
+  Command.withSubcommands([list, get]),
+);
