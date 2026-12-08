@@ -4,6 +4,7 @@ import {
   type GetUserPayload,
   type ListUsersPayload,
   NotFoundError,
+  type UpdateUserPayload,
   UserId,
   UserRole,
   UserSchema,
@@ -27,6 +28,26 @@ export const findUserById = ({ id }: GetUserPayload) =>
     const rows = yield* withDbQueryError(
       sql`SELECT ${columns(sql)} FROM users WHERE id = ${id}`,
     );
+    if (rows.length > 0) {
+      const decoded = yield* decodeUser(rows[0]).pipe(Effect.orDie);
+      return UserSchema.make(decoded);
+    }
+
+    return yield* new NotFoundError({ id, resource: "user" });
+  });
+
+export const updateProfile = (
+  id: UserId,
+  { displayName }: UpdateUserPayload,
+) =>
+  Effect.gen(function* () {
+    const sql = yield* Database;
+    const rows = yield* withDbQueryError(sql`
+      UPDATE users
+      SET display_name = COALESCE(${displayName ?? null}, display_name)
+      WHERE id = ${id}
+      RETURNING ${columns(sql)}
+    `);
     if (rows.length > 0) {
       const decoded = yield* decodeUser(rows[0]).pipe(Effect.orDie);
       return UserSchema.make(decoded);

@@ -2,7 +2,7 @@ import { Effect, type Layer } from "effect";
 import { UsersRpc } from "@repo/contracts/rpc";
 import type { Database } from "@repo/db/database";
 import { UserQueries } from "@repo/db/queries";
-import type { DatabaseConnectionError } from "@repo/domain";
+import { AuthenticatedUser, type DatabaseConnectionError } from "@repo/domain";
 
 export const makeUsersHandlers = (
   database: Layer.Layer<Database, DatabaseConnectionError>,
@@ -17,5 +17,12 @@ export const makeUsersHandlers = (
         withDatabase,
       ),
     getUser: (payload) => UserQueries.findUserById(payload).pipe(withDatabase),
+    updateProfile: (payload) =>
+      Effect.gen(function* () {
+        const user = yield* AuthenticatedUser;
+        return yield* UserQueries.updateProfile(user.id, payload).pipe(
+          withDatabase,
+        );
+      }),
   });
 };

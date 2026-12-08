@@ -14,5 +14,6 @@ export const listVideos = Rpc.make("listVideos", {
   error: Schema.Union([DatabaseConnectionError, ServiceUnavailableError]),
 });
 
-export const VideoRpc =
-  RpcGroup.make(listVideos).middleware(CurrentViewerRpcMiddleware);
+export const VideoRpc = RpcGroup.make(listVideos).middleware(
+  CurrentViewerRpcMiddleware,
+);

@@ -7,18 +7,41 @@ import {
   ListUsersPayloadSchema,
   GetUserPayloadSchema,
   NotFoundError,
+  UpdateUserPayloadSchema,
+  RequiredPolicy,
+  PolicyAction,
 } from "@repo/domain";
+import {
+  AuthorizeRpcMiddleware,
+  CurrentViewerRpcMiddleware,
+} from "../middleware";
 
 export const getUser = Rpc.make("getUser", {
   payload: GetUserPayloadSchema,
   success: UserSchema,
   error: Schema.Union([NotFoundError, DatabaseConnectionError]),
-});
+})
+  .annotate(RequiredPolicy, PolicyAction.UserGet())
+  .middleware(AuthorizeRpcMiddleware);
 
 export const listUsers = Rpc.make("listUsers", {
   payload: ListUsersPayloadSchema,
   success: ListUsersResponseSchema,
   error: DatabaseConnectionError,
-});
+})
+  .annotate(RequiredPolicy, PolicyAction.UserList())
+  .middleware(AuthorizeRpcMiddleware);
 
-export const UsersRpc = RpcGroup.make(getUser, listUsers);
+export const updateProfile = Rpc.make("updateProfile", {
+  payload: UpdateUserPayloadSchema,
+  success: UserSchema,
+  error: Schema.Union([NotFoundError, DatabaseConnectionError]),
+})
+  .annotate(RequiredPolicy, PolicyAction.ProfileUpdate())
+  .middleware(AuthorizeRpcMiddleware);
+
+export const UsersRpc = RpcGroup.make(
+  getUser,
+  listUsers,
+  updateProfile,
+).middleware(CurrentViewerRpcMiddleware);

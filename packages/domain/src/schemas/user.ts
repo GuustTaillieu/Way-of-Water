@@ -38,13 +38,22 @@ export class CurrentViewer extends Context.Service<CurrentViewer, Viewer>()(
   "@repo/domain/CurrentViewer",
 ) {}
 
-export const UpdateDisplayNamePayloadSchema = S.Struct({
-  displayName: S.String.pipe(
-    S.check(S.isMinLength(1, { message: "Name is required" })),
+export type AuthenticatedViewer = Exclude<Viewer, AnonymousUser>;
+
+/**
+ * Signed-in viewer provided by `AuthorizeHttpMiddleware` / `AuthorizeRpcMiddleware`.
+ */
+export class AuthenticatedUser extends Context.Service<
+  AuthenticatedUser,
+  AuthenticatedViewer
+>()("@repo/domain/AuthenticatedUser") {}
+
+export const UpdateUserPayloadSchema = S.Struct({
+  displayName: S.optional(
+    S.String.pipe(S.check(S.isMinLength(2, { message: "Name is too short" }))),
   ),
 });
-export type UpdateDisplayNamePayload =
-  typeof UpdateDisplayNamePayloadSchema.Type;
+export type UpdateUserPayload = typeof UpdateUserPayloadSchema.Type;
 
 export const ListUsersResponseSchema = S.Struct({
   users: S.Array(UserSchema),

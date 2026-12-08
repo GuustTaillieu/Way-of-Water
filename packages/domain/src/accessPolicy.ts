@@ -1,12 +1,15 @@
 import { Context, Data, Effect, Option } from "effect";
 import { ForbiddenError, UnauthorizedError } from "./errors";
-import type { UserId, Video, Viewer } from "./schemas";
+import type { AuthenticatedViewer, UserId, Video, Viewer } from "./schemas";
 
 export type PolicyAction = Data.TaggedEnum<{
   readonly AdminGiftSub: {};
   readonly TopicCreate: {};
   readonly TopicUpdate: {};
   readonly TopicDelete: {};
+  readonly ProfileUpdate: {};
+  readonly UserGet: {};
+  readonly UserList: {};
   readonly VideoWatch: { readonly video: Video };
   readonly MessageDelete: { readonly authorId: UserId };
 }>;
@@ -26,10 +29,12 @@ export const can = (viewer: Viewer, action: PolicyAction): boolean =>
     TopicCreate: () => isAdminOrOwner(viewer),
     TopicUpdate: () => isAdminOrOwner(viewer),
     TopicDelete: () => isAdminOrOwner(viewer),
+    ProfileUpdate: () => isAuthenticated(viewer),
+    UserGet: () => isAuthenticated(viewer),
+    UserList: () => isAuthenticated(viewer),
     VideoWatch: ({ video }) => evaluateVideoAccess(video, viewer),
     MessageDelete: ({ authorId }) =>
-      viewer._tag !== "AnonymousUser" &&
-      (viewer.id === authorId || isAdminOrOwner(viewer)),
+      isAuthor(viewer, authorId) || isAdminOrOwner(viewer),
   });
 
 /**
@@ -58,21 +63,34 @@ const evaluateVideoAccess = (video: Video, viewer: Viewer): boolean => {
   );
 };
 
-const isAdminOrOwner = (viewer: Viewer): boolean =>
-  viewer._tag !== "AnonymousUser" &&
-  (viewer.role === "owner" || viewer.role === "admin");
-
 export const checkPolicy = (
   viewer: Viewer,
   annotations: Context.Context<never>,
-): Effect.Effect<void, UnauthorizedError | ForbiddenError> =>
+): Effect.Effect<AuthenticatedViewer, UnauthorizedError | ForbiddenError> =>
   Effect.gen(function* () {
-    const policy = Context.getOption(annotations, RequiredPolicy);
-    if (Option.isNone(policy)) return;
-
     if (viewer._tag === "AnonymousUser") {
       return yield* new UnauthorizedError({ message: "Sign in required." });
     }
 
-    yield* authorize(viewer, policy.value);
+    const policy = Context.getOption(annotations, RequiredPolicy);
+    if (Option.isSome(policy)) {
+      yield* authorize(viewer, policy.value);
+    }
+
+    return viewer;
   });
+
+const isOwner = (viewer: Viewer): boolean =>
+  viewer._tag !== "AnonymousUser" && viewer.role === "owner";
+
+const isAdmin = (viewer: Viewer): boolean =>
+  viewer._tag !== "AnonymousUser" && viewer.role === "admin";
+
+const isAdminOrOwner = (viewer: Viewer): boolean =>
+  isOwner(viewer) || isAdmin(viewer);
+
+const isAuthenticated = (viewer: Viewer): boolean =>
+  viewer._tag !== "AnonymousUser";
+
+const isAuthor = (viewer: Viewer, authorId: UserId): boolean =>
+  viewer._tag !== "AnonymousUser" && viewer.id === authorId;

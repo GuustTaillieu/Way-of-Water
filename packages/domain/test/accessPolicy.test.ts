@@ -144,10 +144,24 @@ describe("domain/accessPolicy", () => {
       PolicyAction.TopicCreate(),
     );
 
-    const noPolicy = await Effect.runPromiseExit(
+    const noPolicyGuest = await Effect.runPromiseExit(
       checkPolicy(guestViewer, Context.empty()),
     );
-    expect(Exit.isSuccess(noPolicy)).toBe(true);
+    expect(Exit.isFailure(noPolicyGuest)).toBe(true);
+    if (Exit.isFailure(noPolicyGuest)) {
+      expect(noPolicyGuest.cause.reasons[0]).toMatchObject({
+        _tag: "Fail",
+        error: { _tag: "UnauthorizedError" },
+      });
+    }
+
+    const noPolicyMember = await Effect.runPromiseExit(
+      checkPolicy(member, Context.empty()),
+    );
+    expect(Exit.isSuccess(noPolicyMember)).toBe(true);
+    if (Exit.isSuccess(noPolicyMember)) {
+      expect(noPolicyMember.value).toEqual(member);
+    }
 
     const guestResult = await Effect.runPromiseExit(
       checkPolicy(guestViewer, annotations),

@@ -1,13 +1,13 @@
-import { Layer, Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { AuthorizeRpcMiddleware } from "@repo/contracts/rpc";
-import { checkPolicy, CurrentViewer } from "@repo/domain";
+import { AuthenticatedUser, checkPolicy, CurrentViewer } from "@repo/domain";
 
 export const AuthorizeRpcMiddlewareLive = Layer.succeed(
   AuthorizeRpcMiddleware,
   (effect, { rpc }) =>
     Effect.gen(function* () {
       const viewer = yield* CurrentViewer;
-      yield* checkPolicy(viewer, rpc.annotations);
-      return yield* effect;
+      const user = yield* checkPolicy(viewer, rpc.annotations);
+      return yield* Effect.provideService(effect, AuthenticatedUser, user);
     }),
 );

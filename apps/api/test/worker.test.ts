@@ -45,7 +45,36 @@ it("serves liveness, OpenAPI, and router errors from the real entry without read
   expect((await get("/api/videos?topicId=")).status).toBe(400)
 })
 
-it("acquires and releases a separate database layer for each validated user request", async () => {
+it("rejects unauthenticated requests to protected user endpoints before opening Postgres", async () => {
+  let opened = 0
+  const database = Layer.effect(
+    Database,
+    Effect.sync(() => {
+      opened++
+      throw new Error("Unexpected database acquisition")
+    }),
+  )
+  const testWorker = makeWorker(database, guestAuthLayer)
+
+  const list = await testWorker.fetch(request("/api/users"), {}, ctx)
+  const get = await testWorker.fetch(request("/api/users/user-1"), {}, ctx)
+  const patch = await testWorker.fetch(
+    request("/api/users", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ displayName: "Ada" }),
+    }),
+    {},
+    ctx,
+  )
+
+  expect(list.status).toBe(401)
+  expect(get.status).toBe(401)
+  expect(patch.status).toBe(401)
+  expect(opened).toBe(0)
+})
+
+it("acquires and releases a separate database layer for each validated request", async () => {
   const bothOpened = Deferred.makeUnsafe<void>()
   const finish = Deferred.makeUnsafe<void>()
   const closed: number[] = []
@@ -68,13 +97,13 @@ it("acquires and releases a separate database layer for each validated user requ
   expect((await testWorker.fetch(request("/api/health"), {}, ctx)).status).toBe(200)
   expect(opened).toBe(0)
 
-  const list = testWorker.fetch(request("/api/users"), {}, ctx)
-  const find = testWorker.fetch(request("/api/users/user-1"), {}, ctx)
+  const topics = testWorker.fetch(request("/api/topics"), {}, ctx)
+  const videos = testWorker.fetch(request("/api/videos"), {}, ctx)
   await Effect.runPromise(Deferred.await(bothOpened))
   expect(closed).toEqual([])
 
   await Effect.runPromise(Deferred.succeed(finish, undefined))
-  const responses = await Promise.all([list, find])
+  const responses = await Promise.all([topics, videos])
   for (const response of responses) {
     expect(response.status).toBe(503)
     expect(await response.json()).toEqual({

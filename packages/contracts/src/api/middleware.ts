@@ -1,5 +1,6 @@
 import { HttpApiMiddleware } from "effect/http-api";
 import {
+  AuthenticatedUser,
   CurrentViewer,
   ForbiddenError,
   ServiceUnavailableError,
@@ -17,7 +18,10 @@ export class CurrentViewerHttpMiddleware extends HttpApiMiddleware.Service<
 
 export class AuthorizeHttpMiddleware extends HttpApiMiddleware.Service<
   AuthorizeHttpMiddleware,
-  { requires: CurrentViewer }
+  {
+    requires: CurrentViewer;
+    provides: AuthenticatedUser;
+  }
 >()("@repo/contracts/AuthorizeHttpMiddleware", {
   error: [UnauthorizedError, ForbiddenError],
 }) {}
