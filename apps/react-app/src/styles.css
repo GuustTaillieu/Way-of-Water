@@ -1,76 +1,139 @@
+@layer ui-sdk;
+
 @import "tailwindcss";
-@import "@heroui/styles";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-serif: "Young Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Celestial Moonwell tokens aligned with Feelingfield's `.night-sky` */
+:root {
+  --bg-deep: #06061a;
+  --cream: #f3ecdf;
+  --brass: #c9a875;
+  --brass-bright: #e0c08a;
+  --ocean-night: #5d8fb8;
+  --radius: 0.75rem;
+
+  /* Light / Moonlight Cream mode tokens */
+  --background: oklch(0.955 0.018 78);
+  --foreground: oklch(0.21 0.055 284);
+  --card: oklch(0.98 0.012 78);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.46 0.13 284);
+  --primary-foreground: oklch(0.98 0.01 80);
+  --secondary: oklch(0.925 0.02 78);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.91 0.022 284);
+  --muted-foreground: oklch(0.46 0.045 284);
+  --accent: oklch(0.925 0.02 78);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.21 0.055 284 / 0.14);
+  --input: oklch(0.21 0.055 284 / 0.14);
+  --ring: oklch(0.68 0.13 76);
+}
+
+/* Primary Dark Sanctuary palette */
+.dark {
+  --background: var(--bg-deep);
+  --foreground: var(--cream);
+  --card: rgba(24, 20, 54, 0.58);
+  --card-foreground: var(--cream);
+  --popover: rgba(16, 13, 38, 0.96);
+  --popover-foreground: var(--cream);
+  --primary: var(--brass);
+  --primary-foreground: var(--bg-deep);
+  --secondary: rgba(34, 28, 72, 0.68);
+  --secondary-foreground: var(--cream);
+  --muted: rgba(30, 25, 66, 0.65);
+  --muted-foreground: rgba(243, 236, 223, 0.72);
+  --accent: rgba(224, 192, 138, 0.14);
+  --accent-foreground: var(--brass-bright);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgba(224, 192, 138, 0.16);
+  --input: rgba(224, 192, 138, 0.2);
+  --ring: var(--brass-bright);
+}
 
 @layer base {
-  /* HeroUI theme tuned to OKLCH (chroma=0.11, hue=233, lightness=0.57, base=0.01184484378502011) */
-  :root,
-  :host {
-    --accent: oklch(0.57 0.11 233);
-    --accent-foreground: var(--snow);
-    --radius: 0.75rem;
-    --field-radius: calc(var(--radius) * 1.15);
-    --field-border-width: 1px;
+  * {
+    @apply border-border outline-ring/50;
   }
 
-  :root,
-  .light,
-  .default,
-  [data-theme="light"],
-  [data-theme="default"] {
-    color-scheme: light;
-    --background: oklch(0.975 0.01184484378502011 233);
-    --foreground: oklch(0.21 0.01184484378502011 233);
-    --surface: oklch(0.995 0.005 233);
-    --surface-foreground: var(--foreground);
-    --surface-secondary: oklch(0.955 0.01184484378502011 233);
-    --surface-secondary-foreground: var(--foreground);
-    --surface-tertiary: oklch(0.935 0.01184484378502011 233);
-    --surface-tertiary-foreground: var(--foreground);
-    --overlay: var(--surface);
-    --overlay-foreground: var(--foreground);
-    --muted: oklch(0.51 0.02 233);
-    --default: oklch(0.935 0.01184484378502011 233);
-    --default-foreground: var(--foreground);
-    --field-background: var(--surface);
-    --field-foreground: var(--foreground);
-    --field-border: oklch(0.87 0.01184484378502011 233);
-    --border: oklch(0.89 0.01184484378502011 233);
-    --separator: oklch(0.91 0.01184484378502011 233);
-    --focus: var(--accent);
-    --bg: var(--background);
-    --text: var(--foreground);
-  }
-
-  .dark,
-  [data-theme="dark"] {
-    color-scheme: dark;
-    --background: oklch(0.135 0.01184484378502011 233);
-    --foreground: oklch(0.96 0.006 233);
-    --surface: oklch(0.19 0.01184484378502011 233);
-    --surface-foreground: var(--foreground);
-    --surface-secondary: oklch(0.235 0.01184484378502011 233);
-    --surface-secondary-foreground: var(--foreground);
-    --surface-tertiary: oklch(0.27 0.01184484378502011 233);
-    --surface-tertiary-foreground: var(--foreground);
-    --overlay: oklch(0.20 0.01184484378502011 233);
-    --overlay-foreground: var(--foreground);
-    --muted: oklch(0.71 0.018 233);
-    --default: oklch(0.25 0.01184484378502011 233);
-    --default-foreground: var(--foreground);
-    --field-background: oklch(0.165 0.01184484378502011 233);
-    --field-foreground: var(--foreground);
-    --field-border: oklch(0.29 0.01184484378502011 233);
-    --border: oklch(0.28 0.01184484378502011 233);
-    --separator: oklch(0.25 0.01184484378502011 233);
-    --focus: var(--accent);
-    --bg: var(--background);
-    --text: var(--foreground);
+  html {
+    @apply font-sans;
+    background-color: var(--background);
   }
 
   body {
-    background-color: var(--background);
-    color: var(--foreground);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    line-height: 1.5;
+    @apply bg-background text-foreground;
+    position: relative;
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+
+  /* Match Feelingfield: Young Serif upright paired with true Literata italic */
+  .font-serif :is(em, .italic),
+  .font-serif.italic,
+  em.font-serif {
+    font-family: "Literata", Georgia, serif;
+    font-style: italic;
+  }
+
+  /* Global tactile paper noise + outer vignette (dark mode) */
+  .dark body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.045;
+    background-size: 180px 180px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.92 0 0 0 0 0.84 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  }
+
+  .dark body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(150% 110% at 50% 40%, transparent 58%, rgba(0, 0, 0, 0.38) 100%);
   }
 }

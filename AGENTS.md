@@ -14,4 +14,6 @@ on React state, RPC queries or mutations, or cache invalidation in `apps/react-a
 
 ## UI & Styling
 
-`apps/react-app` uses HeroUI (`@heroui/react` and `@heroui/styles`) with Tailwind CSS v4 and OKLCH semantic theme variables defined in `apps/react-app/src/styles.css`.
+Follow the [UI SDK skill](.agents/skills/ui-sdk/SKILL.md) (and inspect `apps/react-app/node_modules/@ui-sdk/react/docs/llms.txt`) when building or testing components in `apps/react-app`.
+
+`apps/react-app` uses **shadcn/ui (`ui-sdk` base on `@ui-sdk/react` / `@ui-sdk/core`)** with Tailwind CSS v4, `@hugeicons/react`, and semantic OKLCH variables defined in `apps/react-app/src/styles.css`. Shared UI components live under `apps/react-app/src/features/shared/components/` (configured in `apps/react-app/components.json`).
