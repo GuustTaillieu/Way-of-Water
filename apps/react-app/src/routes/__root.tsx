@@ -1,22 +1,27 @@
 import { useEffect, useState } from "react";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
-import { Button } from "@/features/shared/components/button";
-import { NightSky } from "@/features/shared/components/night-sky";
-import { StarIcon } from "@/features/shared/icons/star";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { MoonStarIcon } from "@hugeicons/core-free-icons";
-import { cn } from "cn";
-import { motion } from "motion/react";
+import { Login01Icon, MoonStarIcon } from "@hugeicons/core-free-icons";
+import { Button } from "@/features/shared/components/button";
+import { Navbar } from "@/features/shared/components/navbar";
+import { NightSky } from "@/features/shared/components/night-sky";
 
 export const Route = createRootRoute({
   component: RootComponent,
 });
 
+const NAV_ITEMS = [
+  { id: "explore", label: "Explore" },
+  { id: "topics", label: "Topics" },
+  { id: "sanctuary", label: "Sanctuary" },
+] as const;
+
+type NavId = (typeof NAV_ITEMS)[number]["id"];
+
 function RootComponent() {
   const [theme] = useState<"dark" | "light">("dark");
-  const [activeNav, setActiveNav] = useState<
-    "explore" | "topics" | "sanctuary"
-  >("explore");
+  const [activeNav, setActiveNav] = useState<NavId>("explore");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -25,62 +30,90 @@ function RootComponent() {
     root.setAttribute("data-theme", theme);
   }, [theme]);
 
+  const selectNav = (id: NavId) => {
+    setActiveNav(id);
+    setMobileMenuOpen(false);
+  };
+
   return (
     <div className="relative isolate min-h-screen text-foreground antialiased">
       <NightSky variant="default" />
 
-      <header className="relative z-30 border-b border-[rgba(201,168,117,0.14)] bg-transparent">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
-          <Button
-            variant="plain"
-            onClick={() => setActiveNav("explore")}
-            className="font-serif text-lg font-semibold text-foreground"
-          >
+      <Navbar>
+        <Navbar.Body>
+          <Navbar.Brand onClick={() => selectNav("explore")}>
             <HugeiconsIcon icon={MoonStarIcon} color="var(--brass)" size={14} />
             <span className="mt-0.5">Moonwell</span>
-          </Button>
+          </Navbar.Brand>
 
-          <nav aria-label="Main" className="flex items-center gap-5 sm:gap-7">
-            {(
-              [
-                { id: "explore", label: "Explore" },
-                { id: "topics", label: "Topics" },
-                { id: "sanctuary", label: "Sanctuary" },
-              ] as const
-            ).map((item) => {
-              const isActive = activeNav === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  variant="plain"
-                  onClick={() => setActiveNav(item.id)}
-                  className={cn(
-                    "cursor-pointer flex flex-col gap-y-0.5 pt-2 text-xs font-medium text-muted-foreground hover:text-foreground/80 sm:text-sm transition-colors duration-200",
-                    isActive && "text-foreground",
-                  )}
-                >
-                  {item.label}
-                  <motion.span
-                    animate={{
-                      opacity: isActive ? 1 : 0,
-                      y: isActive ? 0 : -4,
-                    }}
-                    transition={{ duration: 0.2 }}
-                    aria-hidden="true"
-                    className="pointer-events-none flex h-2 items-center justify-center"
+          <Navbar.Items>
+            {NAV_ITEMS.map((item) => (
+              <Navbar.Item
+                key={item.id}
+                active={activeNav === item.id}
+                onClick={() => selectNav(item.id)}
+              >
+                {item.label}
+              </Navbar.Item>
+            ))}
+          </Navbar.Items>
+
+          <Navbar.Actions>
+            <Button size="sm" variant="flare">
+              Sign in
+              <Button.Icon preset="slide-right">
+                <HugeiconsIcon icon={Login01Icon} strokeWidth={1.75} />
+              </Button.Icon>
+            </Button>
+          </Navbar.Actions>
+        </Navbar.Body>
+
+        <Navbar.Mobile isOpen={mobileMenuOpen}>
+          <Navbar.MobileHeader>
+            <Navbar.Brand onClick={() => selectNav("explore")}>
+              <HugeiconsIcon
+                icon={MoonStarIcon}
+                color="var(--brass)"
+                size={14}
+              />
+              <span className="mt-0.5">Moonwell</span>
+            </Navbar.Brand>
+
+            <Navbar.Actions>
+              <Button size="xs" variant="flare">
+                <Button.Icon preset="slide-right">
+                  <HugeiconsIcon icon={Login01Icon} strokeWidth={1.75} />
+                </Button.Icon>
+                Sign in
+              </Button>
+              <Navbar.MobileToggle
+                isOpen={mobileMenuOpen}
+                onToggle={() => setMobileMenuOpen((open) => !open)}
+              />
+            </Navbar.Actions>
+          </Navbar.MobileHeader>
+
+          <Navbar.MobileMenu isOpen={mobileMenuOpen}>
+            <nav aria-label="Mobile" className="flex flex-col gap-2">
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeNav === item.id;
+                return (
+                  <Button
+                    key={item.id}
+                    variant={isActive ? "outline" : "ghost"}
+                    size="sm"
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => selectNav(item.id)}
+                    className="w-full justify-start"
                   >
-                    <StarIcon className="size-2" />
-                  </motion.span>
-                </Button>
-              );
-            })}
-          </nav>
-
-          <Button size="sm" variant="outline">
-            Sign in
-          </Button>
-        </div>
-      </header>
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </nav>
+          </Navbar.MobileMenu>
+        </Navbar.Mobile>
+      </Navbar>
 
       <main className="relative z-10 mx-auto max-w-6xl px-6 py-14 pb-28">
         <Outlet />
