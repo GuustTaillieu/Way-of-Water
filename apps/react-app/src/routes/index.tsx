@@ -13,8 +13,49 @@ import {
   SparklesIcon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/features/shared/components/button";
+import { Card, type CardGlowMode } from "@/features/shared/components/card";
 import { Divider } from "@/features/shared/components/divider";
 import { Search } from "@/features/shared/components/search";
+import { TopicCard, type TopicCardVariant } from "@/features/topics/components/topic-card";
+
+const SANDBOX_TOPICS = [
+  {
+    id: "taoist-flow",
+    title: "Taoist Flow",
+    description: "Fluid cultivation & effortless ease",
+    srcBase: "/sanctuary/topic-taoist",
+  },
+  {
+    id: "indian-breath",
+    title: "Indian Breath & Prana",
+    description: "Nasal rhythm & restorative pranayama",
+    srcBase: "/sanctuary/topic-prana",
+  },
+  {
+    id: "contemplative-talks",
+    title: "Contemplative Talks",
+    description: "Quiet reflections on presence & daily ease",
+    srcBase: "/sanctuary/topic-talks",
+  },
+  {
+    id: "mindful-movement",
+    title: "Mindful Movement",
+    description: "Grounded mobility at your own pace",
+    srcBase: "/sanctuary/topic-movement",
+  },
+  {
+    id: "evening-unwinding",
+    title: "Evening Unwinding",
+    description: "Slow floor sequences for restful sleep",
+    srcBase: "/sanctuary/topic-evening",
+  },
+  {
+    id: "standing-stillness",
+    title: "Standing Stillness",
+    description: "Rooted posture & calm awareness",
+    srcBase: "/sanctuary/topic-stillness",
+  },
+] as const;
 
 export const Route = createFileRoute("/")({
   component: FoundationSandbox,
@@ -25,6 +66,9 @@ function FoundationSandbox() {
   const [shakeAttempts, setShakeAttempts] = useState(0);
   const [holdStatus, setHoldStatus] = useState("Hold 1.4s to remove video");
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTopic, setSelectedTopic] = useState<string>("taoist-flow");
+  const [cardGlowMode, setCardGlowMode] = useState<CardGlowMode>("proximity");
+  const [topicLayout, setTopicLayout] = useState<TopicCardVariant>("crest");
 
   const simulateAsyncAction = async () => {
     setStatusMessage("Saving practice note...");
@@ -484,6 +528,85 @@ function FoundationSandbox() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-7 rounded-3xl border border-border bg-card p-6 backdrop-blur-xl sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl text-foreground">
+              Topic Card &amp; Crest Frame Sandbox
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Compound <code className="text-foreground">Card</code> +{" "}
+              <code className="text-foreground">TopicCard</code> with shared{" "}
+              <code className="text-foreground">&lt;picture&gt;</code> crest
+              frame overlay, whole-card click target, and switchable glow modes.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Selected: <strong className="font-medium text-[#f6e3b0]">{selectedTopic}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs text-muted-foreground">Card glow:</span>
+            {(
+              [
+                { id: "proximity", label: "Shared proximity glow" },
+                { id: "flare", label: "Hover border flare" },
+                { id: "hover-loop", label: "Hover border loop" },
+              ] as const
+            ).map((mode) => (
+              <Button
+                key={mode.id}
+                size="xs"
+                variant={cardGlowMode === mode.id ? "outline" : "ghost"}
+                onClick={() => setCardGlowMode(mode.id)}
+              >
+                {mode.label}
+              </Button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs text-muted-foreground">Card layout:</span>
+            {(
+              [
+                { id: "crest", label: "Botanical crest" },
+                { id: "fade", label: "Background fade" },
+              ] as const
+            ).map((variantOption) => (
+              <Button
+                key={variantOption.id}
+                size="xs"
+                variant={topicLayout === variantOption.id ? "outline" : "ghost"}
+                onClick={() => setTopicLayout(variantOption.id)}
+              >
+                {variantOption.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <Card.Group className="grid gap-4 md:grid-cols-2">
+          {SANDBOX_TOPICS.map((topic) => (
+            <TopicCard key={topic.id} glow={cardGlowMode} layout={topicLayout}>
+              <TopicCard.Crest srcBase={topic.srcBase} alt={topic.title} />
+              <TopicCard.Body>
+                <TopicCard.Title>{topic.title}</TopicCard.Title>
+                <TopicCard.Description>{topic.description}</TopicCard.Description>
+              </TopicCard.Body>
+              <TopicCard.Action
+                aria-label={`Open ${topic.title}`}
+                onClick={() => {
+                  setSelectedTopic(topic.id);
+                  setStatusMessage(`Opened ${topic.title}`);
+                }}
+              />
+            </TopicCard>
+          ))}
+        </Card.Group>
       </section>
     </div>
   );
