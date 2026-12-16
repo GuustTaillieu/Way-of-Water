@@ -9,7 +9,7 @@ const dividerVariants = cva(
   {
     variants: {
       direction: {
-        horizontal: "w-full flex-row gap-3 sm:gap-3.5",
+        horizontal: "@container w-full flex-row gap-3 sm:gap-3.5",
         vertical: "h-full self-stretch flex-col gap-3",
       },
       variant: {
@@ -24,30 +24,112 @@ const dividerVariants = cva(
   },
 );
 
-type DividerDirection = "horizontal" | "vertical";
+const dividerStarVariants = cva("", {
+  variants: {
+    size: {
+      sm: "size-2.5 opacity-85",
+      default: "size-3.5",
+      lg: "size-4",
+    },
+  },
+  defaultVariants: {
+    size: "default",
+  },
+});
+
+export type DividerDirection = NonNullable<
+  VariantProps<typeof dividerVariants>["direction"]
+>;
+export type DividerVariant = NonNullable<
+  VariantProps<typeof dividerVariants>["variant"]
+>;
+export type DividerStarSize = NonNullable<
+  VariantProps<typeof dividerStarVariants>["size"]
+>;
 type DividerAlign = "center" | "left" | "right";
+type DividerLineTaper = "start" | "end" | "both";
 
 const DividerContext = React.createContext<{ direction: DividerDirection }>({
   direction: "horizontal",
 });
 
+type LineGradientStop = {
+  readonly offset: string;
+  readonly stopColor: string;
+};
+
+const LINE_GEOMETRY: Record<
+  DividerDirection,
+  Record<
+    DividerLineTaper,
+    { readonly points: string; readonly stops: readonly LineGradientStop[] }
+  >
+> = {
+  horizontal: {
+    start: {
+      points: "200,0.65 0,1.5 200,2.35",
+      stops: [
+        { offset: "0%", stopColor: "rgba(201,168,117,0)" },
+        { offset: "52%", stopColor: "rgba(201,168,117,0.24)" },
+        { offset: "100%", stopColor: "rgba(224,192,138,0.62)" },
+      ],
+    },
+    end: {
+      points: "0,0.65 200,1.5 0,2.35",
+      stops: [
+        { offset: "0%", stopColor: "rgba(224,192,138,0.62)" },
+        { offset: "48%", stopColor: "rgba(201,168,117,0.24)" },
+        { offset: "100%", stopColor: "rgba(201,168,117,0)" },
+      ],
+    },
+    both: {
+      points: "0,1.5 100,0.65 200,1.5 100,2.35",
+      stops: [
+        { offset: "0%", stopColor: "rgba(201,168,117,0)" },
+        { offset: "26%", stopColor: "rgba(201,168,117,0.28)" },
+        { offset: "50%", stopColor: "rgba(224,192,138,0.62)" },
+        { offset: "74%", stopColor: "rgba(201,168,117,0.28)" },
+        { offset: "100%", stopColor: "rgba(201,168,117,0)" },
+      ],
+    },
+  },
+  vertical: {
+    start: {
+      points: "0.65,200 1.5,0 2.35,200",
+      stops: [
+        { offset: "0%", stopColor: "rgba(201,168,117,0)" },
+        { offset: "52%", stopColor: "rgba(201,168,117,0.24)" },
+        { offset: "100%", stopColor: "rgba(224,192,138,0.62)" },
+      ],
+    },
+    end: {
+      points: "0.65,0 1.5,200 2.35,0",
+      stops: [
+        { offset: "0%", stopColor: "rgba(224,192,138,0.62)" },
+        { offset: "48%", stopColor: "rgba(201,168,117,0.24)" },
+        { offset: "100%", stopColor: "rgba(201,168,117,0)" },
+      ],
+    },
+    both: {
+      points: "1.5,0 0.65,100 1.5,200 2.35,100",
+      stops: [
+        { offset: "0%", stopColor: "rgba(201,168,117,0)" },
+        { offset: "26%", stopColor: "rgba(201,168,117,0.28)" },
+        { offset: "50%", stopColor: "rgba(224,192,138,0.62)" },
+        { offset: "74%", stopColor: "rgba(201,168,117,0.28)" },
+        { offset: "100%", stopColor: "rgba(201,168,117,0)" },
+      ],
+    },
+  },
+};
+
 function Star({
   size = "default",
   className,
-}: {
-  readonly size?: "sm" | "default" | "lg";
+}: VariantProps<typeof dividerStarVariants> & {
   readonly className?: string;
 }) {
-  return (
-    <StarIcon
-      className={cn(
-        size === "sm" && "size-2.5 opacity-85",
-        size === "default" && "size-3.5",
-        size === "lg" && "size-4",
-        className,
-      )}
-    />
-  );
+  return <StarIcon className={cn(dividerStarVariants({ size }), className)} />;
 }
 
 function Text({
@@ -74,81 +156,45 @@ function Line({
   direction: directionProp,
   className,
 }: {
-  /** Which end narrows and fades to transparent (`"start"` or `"end"`). */
-  readonly taperTo?: "start" | "end";
+  /** Which end narrows and fades to transparent (`"start"`, `"end"`, or `"both"`). */
+  readonly taperTo?: DividerLineTaper;
   readonly direction?: DividerDirection;
   readonly className?: string;
 }) {
   const { direction: ctxDirection } = React.useContext(DividerContext);
   const dir = directionProp ?? ctxDirection;
   const id = React.useId();
-  const fadesToEnd = taperTo === "end";
-
-  if (dir === "horizontal") {
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 200 3"
-        preserveAspectRatio="none"
-        className={cn("h-[3px] min-w-2 flex-1", className)}
-      >
-        <defs>
-          <linearGradient id={id} x1="0%" y1="50%" x2="100%" y2="50%">
-            {fadesToEnd ? (
-              <>
-                <stop offset="0%" stopColor="rgba(224,192,138,0.62)" />
-                <stop offset="48%" stopColor="rgba(201,168,117,0.24)" />
-                <stop offset="100%" stopColor="rgba(201,168,117,0)" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="rgba(201,168,117,0)" />
-                <stop offset="52%" stopColor="rgba(201,168,117,0.24)" />
-                <stop offset="100%" stopColor="rgba(224,192,138,0.62)" />
-              </>
-            )}
-          </linearGradient>
-        </defs>
-        <polygon
-          points={
-            fadesToEnd ? "0,0.65 200,1.5 0,2.35" : "200,0.65 0,1.5 200,2.35"
-          }
-          fill={`url(#${id})`}
-        />
-      </svg>
-    );
-  }
+  const geometry = LINE_GEOMETRY[dir][taperTo];
+  const isHorizontal = dir === "horizontal";
 
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 3 200"
+      viewBox={isHorizontal ? "0 0 200 3" : "0 0 3 200"}
       preserveAspectRatio="none"
-      className={cn("w-[3px] min-h-2 flex-1", className)}
+      className={cn(
+        isHorizontal ? "h-[3px] min-w-2 flex-1" : "w-[3px] min-h-2 flex-1",
+        className,
+      )}
     >
       <defs>
-        <linearGradient id={id} x1="50%" y1="0%" x2="50%" y2="100%">
-          {fadesToEnd ? (
-            <>
-              <stop offset="0%" stopColor="rgba(224,192,138,0.62)" />
-              <stop offset="48%" stopColor="rgba(201,168,117,0.24)" />
-              <stop offset="100%" stopColor="rgba(201,168,117,0)" />
-            </>
-          ) : (
-            <>
-              <stop offset="0%" stopColor="rgba(201,168,117,0)" />
-              <stop offset="52%" stopColor="rgba(201,168,117,0.24)" />
-              <stop offset="100%" stopColor="rgba(224,192,138,0.62)" />
-            </>
-          )}
+        <linearGradient
+          id={id}
+          x1={isHorizontal ? "0%" : "50%"}
+          y1={isHorizontal ? "50%" : "0%"}
+          x2={isHorizontal ? "100%" : "50%"}
+          y2={isHorizontal ? "50%" : "100%"}
+        >
+          {geometry.stops.map((stop) => (
+            <stop
+              key={stop.offset}
+              offset={stop.offset}
+              stopColor={stop.stopColor}
+            />
+          ))}
         </linearGradient>
       </defs>
-      <polygon
-        points={
-          fadesToEnd ? "0.65,0 1.5,200 2.35,0" : "0.65,200 1.5,0 2.35,200"
-        }
-        fill={`url(#${id})`}
-      />
+      <polygon points={geometry.points} fill={`url(#${id})`} />
     </svg>
   );
 }
@@ -175,14 +221,11 @@ function DividerRoot({
   const hasExplicitLines = React.Children.toArray(children).some(
     (child) => React.isValidElement(child) && child.type === Line,
   );
+  const hasCustomContent = children !== undefined && children !== null;
+  const starSize: DividerStarSize =
+    variant === "single" || resolvedAlign !== "center" ? "sm" : "default";
 
-  const content = children ?? (
-    <Star
-      size={
-        variant === "single" || resolvedAlign !== "center" ? "sm" : "default"
-      }
-    />
-  );
+  const content = hasCustomContent ? children : <Star size={starSize} />;
 
   return (
     <DividerContext.Provider value={{ direction: dir }}>
@@ -203,6 +246,20 @@ function DividerRoot({
             <Line taperTo="start" />
             {content}
           </>
+        ) : dir === "horizontal" && !hasCustomContent ? (
+          <div className="flex w-full items-center justify-center gap-3 sm:gap-3.5">
+            <Line taperTo="both" className="w-full @[220px]:hidden" />
+            <Line taperTo="start" className="hidden @[220px]:block" />
+            <Star size={starSize} className="hidden @[220px]:block" />
+            <Line taperTo="end" className="hidden @[220px]:block" />
+          </div>
+        ) : dir === "horizontal" && hasCustomContent ? (
+          <div className="flex w-full flex-col items-center justify-center gap-2 @[380px]:flex-row @[380px]:gap-3.5">
+            <Line taperTo="start" className="hidden @[380px]:block" />
+            {children}
+            <Line taperTo="end" className="hidden @[380px]:block" />
+            <Line taperTo="both" className="w-full @[380px]:hidden" />
+          </div>
         ) : (
           <>
             <Line taperTo="start" />
@@ -221,4 +278,4 @@ const Divider = Object.assign(DividerRoot, {
   Text,
 });
 
-export { Divider, dividerVariants };
+export { Divider, dividerStarVariants, dividerVariants };

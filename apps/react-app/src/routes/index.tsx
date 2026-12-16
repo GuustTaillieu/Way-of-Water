@@ -12,48 +12,74 @@ import {
   PlayIcon,
   SparklesIcon,
 } from "@hugeicons/core-free-icons";
+import { Badge } from "@/features/shared/components/badge";
 import { Button } from "@/features/shared/components/button";
 import { Card, type CardGlowMode } from "@/features/shared/components/card";
 import { Divider } from "@/features/shared/components/divider";
+import { NightSky, type NightSkyVariant } from "@/features/shared/components/night-sky";
 import { Search } from "@/features/shared/components/search";
+import { Tabs } from "@/features/shared/components/tabs";
+import { TeacherCard } from "@/features/guides/components/teacher-card";
+import { MembershipSection } from "@/features/subscriptions/components/membership-section";
 import { TopicCard, type TopicCardVariant } from "@/features/topics/components/topic-card";
+
+const SANDBOX_TEACHERS = [
+  {
+    id: "teacher-guidance",
+    title: "Teacher Guidance",
+    subtitle: "7-day ritual path",
+    srcBase: "/images/guides/teacher-guidance",
+  },
+  {
+    id: "standing-quiet",
+    title: "Elias Vance",
+    subtitle: "Taoist flow & stillness",
+    srcBase: "/images/topics/stillness",
+  },
+  {
+    id: "fireside-talks",
+    title: "June Solis",
+    subtitle: "Pranayama & evening ease",
+    srcBase: "/images/topics/talks",
+  },
+] as const;
 
 const SANDBOX_TOPICS = [
   {
     id: "taoist-flow",
     title: "Taoist Flow",
     description: "Fluid cultivation & effortless ease",
-    srcBase: "/sanctuary/topic-taoist",
+    srcBase: "/images/topics/taoist",
   },
   {
     id: "indian-breath",
     title: "Indian Breath & Prana",
     description: "Nasal rhythm & restorative pranayama",
-    srcBase: "/sanctuary/topic-prana",
+    srcBase: "/images/topics/prana",
   },
   {
     id: "contemplative-talks",
     title: "Contemplative Talks",
     description: "Quiet reflections on presence & daily ease",
-    srcBase: "/sanctuary/topic-talks",
+    srcBase: "/images/topics/talks",
   },
   {
     id: "mindful-movement",
     title: "Mindful Movement",
     description: "Grounded mobility at your own pace",
-    srcBase: "/sanctuary/topic-movement",
+    srcBase: "/images/topics/movement",
   },
   {
     id: "evening-unwinding",
     title: "Evening Unwinding",
     description: "Slow floor sequences for restful sleep",
-    srcBase: "/sanctuary/topic-evening",
+    srcBase: "/images/topics/evening",
   },
   {
     id: "standing-stillness",
     title: "Standing Stillness",
     description: "Rooted posture & calm awareness",
-    srcBase: "/sanctuary/topic-stillness",
+    srcBase: "/images/topics/stillness",
   },
 ] as const;
 
@@ -67,8 +93,11 @@ function FoundationSandbox() {
   const [holdStatus, setHoldStatus] = useState("Hold 1.4s to remove video");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTopic, setSelectedTopic] = useState<string>("taoist-flow");
+  const [selectedTeacher, setSelectedTeacher] = useState<string>("teacher-guidance");
+  const [selectedPlanLabel, setSelectedPlanLabel] = useState<string>("spirit (monthly)");
   const [cardGlowMode, setCardGlowMode] = useState<CardGlowMode>("proximity");
   const [topicLayout, setTopicLayout] = useState<TopicCardVariant>("crest");
+  const [skyVariant, setSkyVariant] = useState<NightSkyVariant>("celestial");
 
   const simulateAsyncAction = async () => {
     setStatusMessage("Saving practice note...");
@@ -607,6 +636,132 @@ function FoundationSandbox() {
             </TopicCard>
           ))}
         </Card.Group>
+      </section>
+
+      <section className="flex flex-col gap-7 rounded-3xl border border-border bg-card p-6 backdrop-blur-xl sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl text-foreground">
+              Botanical Teacher Card Sandbox
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Compound <code className="text-foreground">Card</code> +{" "}
+              <code className="text-foreground">TeacherCard</code> with reusable{" "}
+              <code className="text-foreground">ArchFrame</code> doorway overlay and shared card glow modes.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Selected: <strong className="font-medium text-[#f6e3b0]">{selectedTeacher}</strong>
+          </span>
+        </div>
+
+        <Card.Group className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {SANDBOX_TEACHERS.map((teacher) => (
+            <TeacherCard key={teacher.id} glow={cardGlowMode}>
+              <TeacherCard.Arch srcBase={teacher.srcBase} alt={teacher.title} />
+              <TeacherCard.Body>
+                <TeacherCard.Title>{teacher.title}</TeacherCard.Title>
+                <TeacherCard.Subtitle>{teacher.subtitle}</TeacherCard.Subtitle>
+              </TeacherCard.Body>
+              <TeacherCard.Action
+                aria-label={`Explore ${teacher.title}`}
+                onClick={() => {
+                  setSelectedTeacher(teacher.id);
+                  setStatusMessage(`Selected guide: ${teacher.title}`);
+                }}
+              >
+                Meet guide
+              </TeacherCard.Action>
+            </TeacherCard>
+          ))}
+        </Card.Group>
+      </section>
+
+      <section className="flex flex-col gap-7 rounded-3xl border border-border bg-card p-6 backdrop-blur-xl sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl text-foreground">
+              Badge, Tabs &amp; NightSky Variants Sandbox
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Theme <code className="text-foreground">Badge</code> pills, UI SDK{" "}
+              <code className="text-foreground">Tabs</code> indicator switchers, and scoped{" "}
+              <code className="text-foreground">NightSky</code> backdrops.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Sky: <strong className="font-medium text-[#f6e3b0]">{skyVariant}</strong>
+          </span>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-[rgba(14,12,36,0.55)] p-5">
+            <p className="text-xs font-medium text-muted-foreground">Badge variants</p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge variant="default">Recommended</Badge>
+              <Badge variant="outline">7-day trial</Badge>
+              <Badge variant="amethyst">Soul circle</Badge>
+              <Badge variant="secondary">30-day promise</Badge>
+              <Badge variant="ghost">Quiet tag</Badge>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-[rgba(14,12,36,0.55)] p-5">
+            <p className="text-xs font-medium text-muted-foreground">Tabs underline variant</p>
+            <Tabs defaultValue="library" variant="underline">
+              <Tabs.List aria-label="Sanctuary areas">
+                <Tabs.Tab value="library">Practices</Tabs.Tab>
+                <Tabs.Tab value="audio">Audio</Tabs.Tab>
+                <Tabs.Tab value="reflections">Reflections</Tabs.Tab>
+                <Tabs.Indicator />
+              </Tabs.List>
+            </Tabs>
+          </div>
+        </div>
+
+        <div className="relative isolate flex min-h-48 flex-col justify-between overflow-hidden rounded-2xl border border-border bg-(--bg-deep) p-6">
+          <NightSky variant={skyVariant} contained showMeteors={false} />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-foreground">
+              NightSky <code className="text-[#f6e3b0]">contained</code> backdrop preview
+            </span>
+            <Tabs
+              value={skyVariant}
+              onValueChange={(next) => {
+                if (next) setSkyVariant(next);
+              }}
+            >
+              <Tabs.List aria-label="Night sky preset">
+                <Tabs.Tab value="default">Default</Tabs.Tab>
+                <Tabs.Tab value="constellations">Constellations</Tabs.Tab>
+                <Tabs.Tab value="orbital">Orbital</Tabs.Tab>
+                <Tabs.Tab value="celestial">Celestial</Tabs.Tab>
+                <Tabs.Indicator />
+              </Tabs.List>
+            </Tabs>
+          </div>
+          <p className="relative z-10 text-xs text-muted-foreground">
+            Delicate orbital geometry layers beneath cards without competing for attention.
+          </p>
+        </div>
+      </section>
+
+      <section className="relative isolate flex flex-col gap-7 overflow-hidden rounded-3xl border border-border bg-[rgba(12,10,32,0.74)] p-6 backdrop-blur-xl sm:p-10">
+        <NightSky variant="orbital" contained showMeteors={false} />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Membership Section Sandbox</span>
+          <span>
+            Selected: <strong className="font-medium text-[#f6e3b0]">{selectedPlanLabel}</strong>
+          </span>
+        </div>
+
+        <MembershipSection
+          className="relative z-10"
+          onSelectPlan={(planId, billing) => {
+            setSelectedPlanLabel(`${planId} (${billing})`);
+            setStatusMessage(`Selected ${planId} plan (${billing})`);
+          }}
+        />
       </section>
     </div>
   );

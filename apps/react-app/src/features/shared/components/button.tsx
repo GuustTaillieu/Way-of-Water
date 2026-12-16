@@ -15,7 +15,7 @@ import { cn } from "@/features/shared/lib/utils"
 
 const buttonVariants = cva(
   [
-    "group/button relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-[transform,border-color,box-shadow,background,color] duration-250 ease-out outline-none select-none",
+    "group/button relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-transparent bg-origin-border font-medium whitespace-nowrap transition-[transform,border-color,box-shadow,background,color] duration-250 ease-out outline-none select-none",
     "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
     "active:not-aria-[haspopup]:translate-y-px",
     "disabled:pointer-events-none disabled:opacity-50",
@@ -48,7 +48,6 @@ const buttonVariants = cva(
         ],
         outline: [
           "overflow-hidden border-[rgba(201,168,117,0.46)] bg-[rgba(201,168,117,0.10)] text-foreground backdrop-blur-md",
-          "shadow-[inset_0_1px_0_rgba(246,227,176,0.14)]",
           "hover:border-[rgba(233,199,123,0.82)] hover:bg-[rgba(224,192,138,0.18)] hover:text-[#f6e3b0] hover:shadow-[0_0_22px_rgba(224,192,138,0.2)]",
           "aria-expanded:bg-[rgba(224,192,138,0.18)] aria-expanded:text-[#f6e3b0]",
         ],

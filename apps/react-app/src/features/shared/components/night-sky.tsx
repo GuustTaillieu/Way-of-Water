@@ -74,11 +74,15 @@ function buildStars(count: number): readonly StarSpec[] {
   })
 }
 
+export type NightSkyVariant = "default" | "constellations" | "orbital" | "celestial"
+
 export interface NightSkyProps {
-  /** `"default"` mirrors Feelingfield's ambient sky; `"constellations"` adds animated star-sign paths. */
-  readonly variant?: "default" | "constellations"
+  /** Sky ornament preset layered over Feelingfield's animated starfield. */
+  readonly variant?: NightSkyVariant
   /** Toggle rare ambient shooting stars in the far layer. */
   readonly showMeteors?: boolean
+  /** Keep all sky layers scoped inside a bounded parent section instead of viewport-fixed. */
+  readonly contained?: boolean
   /** Optional custom star-sign SVGs rendered inside the near constellation layer. */
   readonly children?: ReactNode
   readonly className?: string
@@ -93,6 +97,7 @@ export interface NightSkyProps {
 export function NightSky({
   variant = "default",
   showMeteors = true,
+  contained = false,
   children,
   className,
 }: NightSkyProps) {
@@ -163,10 +168,19 @@ export function NightSky({
     }
   }, [variant])
 
-  const showConstellations = variant === "constellations" || Boolean(children)
+  const showConstellations =
+    variant === "constellations" || variant === "celestial" || Boolean(children)
+  const showOrbital = variant === "orbital" || variant === "celestial"
 
   return (
-    <div ref={skyRef} data-night-sky aria-hidden="true" className={cn("night-sky", className)}>
+    <div
+      ref={skyRef}
+      data-night-sky
+      data-variant={variant}
+      data-contained={contained ? "" : undefined}
+      aria-hidden="true"
+      className={cn("night-sky", className)}
+    >
       <div className="night-sky__far">
         <div className="night-sky__wash night-sky__wash--violet" />
         <div className="night-sky__wash night-sky__wash--dawn" />
@@ -229,6 +243,12 @@ export function NightSky({
           />
         ))}
 
+        {showOrbital ? (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <OrbitalArcs />
+          </div>
+        ) : null}
+
         {showConstellations ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[760px]">
             {children ?? <DefaultConstellations />}
@@ -236,6 +256,28 @@ export function NightSky({
         ) : null}
       </div>
     </div>
+  )
+}
+
+function OrbitalArcs() {
+  return (
+    <svg
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMidYMid slice"
+      className="size-full opacity-90"
+    >
+      <g fill="none">
+        <circle cx="1310" cy="140" r="240" stroke="rgba(224,192,138,0.13)" strokeWidth="0.9" />
+        <circle cx="1310" cy="140" r="340" stroke="rgba(166,148,224,0.10)" strokeWidth="0.8" strokeDasharray="4 7" />
+        <circle cx="1310" cy="140" r="440" stroke="rgba(224,192,138,0.07)" strokeWidth="0.7" />
+        <circle cx="130" cy="760" r="220" stroke="rgba(166,148,224,0.11)" strokeWidth="0.8" />
+        <circle cx="130" cy="760" r="330" stroke="rgba(224,192,138,0.08)" strokeWidth="0.7" strokeDasharray="3 8" />
+      </g>
+      <circle cx="1102" cy="264" r="2.2" fill="rgba(246,227,176,0.68)" />
+      <circle cx="1014" cy="316" r="1.6" fill="rgba(166,148,224,0.65)" />
+      <circle cx="318" cy="645" r="2" fill="rgba(246,227,176,0.58)" />
+      <circle cx="240" cy="570" r="1.5" fill="rgba(166,148,224,0.55)" />
+    </svg>
   )
 }
 

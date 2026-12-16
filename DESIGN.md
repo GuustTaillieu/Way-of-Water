@@ -1,7 +1,7 @@
 # Sanctuary Design System (`DESIGN.md`)
 
 > Living specification for the frontend visual language, UX architecture, and Tailwind CSS v4 / shadcn (`@ui-sdk/react`) component system in `apps/react-app`.
-> Canonical visual reference renders are archived under `docs/design-references/` (`welcome-home.jpg`, `topics-directory.jpg`, `watch-room.jpg`, `elements-sheet.jpg`).
+> Canonical visual reference renders are archived under `docs/design-references/` (`welcome-home.jpg`, `topics-directory.jpg`, `watch-room.jpg`, `elements-sheet.jpg`, `membership-cards-corner-stars.jpg`, `membership-celestial-glass.jpg`, `membership-30day-seals.jpg`).
 
 ## 1. Brand & Core Philosophy
 

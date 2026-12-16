@@ -28,6 +28,10 @@
   mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
 }
 
+.night-sky[data-contained] .night-sky__far {
+  position: absolute;
+}
+
 .night-sky__near {
   position: absolute;
   inset: 0;

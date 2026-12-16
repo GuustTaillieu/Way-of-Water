@@ -8,9 +8,26 @@ import {
   useReducedMotion,
   useScroll,
 } from "motion/react"
+import { cva } from "class-variance-authority"
 import { Button } from "@/features/shared/components/button"
 import { StarIcon } from "@/features/shared/icons/star"
 import { cn } from "@/features/shared/lib/utils"
+
+const navbarSurfaceVariants = cva(
+  "pointer-events-auto relative mx-auto border transition-[background-color,border-color,border-radius,box-shadow,padding,backdrop-filter] duration-300",
+  {
+    variants: {
+      state: {
+        top: "rounded-none border-transparent bg-transparent px-0 shadow-none backdrop-blur-none",
+        pill: "rounded-full border-[rgba(224,192,138,0.28)] bg-[rgba(9,10,32,0.58)] px-5 shadow-[0_14px_38px_rgba(3,3,16,0.52),inset_0_1px_0_rgba(255,245,214,0.14)] backdrop-blur-xl backdrop-saturate-150",
+        open: "rounded-3xl border-[rgba(224,192,138,0.28)] bg-[rgba(9,10,32,0.68)] px-4 shadow-[0_16px_42px_rgba(3,3,16,0.58),inset_0_1px_0_rgba(255,245,214,0.14)] backdrop-blur-xl backdrop-saturate-150",
+      },
+    },
+    defaultVariants: {
+      state: "top",
+    },
+  }
+)
 
 const NavbarScrollContext = React.createContext(false)
 
@@ -76,10 +93,8 @@ function NavbarBody({ className, children }: NavbarBodyProps) {
       }}
       transition={reducedMotion ? { duration: 0 } : NAVBAR_SPRING}
       className={cn(
-        "pointer-events-auto relative mx-auto hidden h-16 max-w-6xl min-w-[min(640px,100%)] items-center justify-between gap-4 border transition-[background-color,border-color,border-radius,box-shadow,padding,backdrop-filter] duration-300 md:flex",
-        scrolled
-          ? "rounded-full border-[rgba(224,192,138,0.28)] bg-[rgba(9,10,32,0.58)] px-5 shadow-[0_14px_38px_rgba(3,3,16,0.52),inset_0_1px_0_rgba(255,245,214,0.14)] backdrop-blur-xl"
-          : "rounded-none border-transparent bg-transparent px-0 shadow-none backdrop-blur-none",
+        navbarSurfaceVariants({ state: scrolled ? "pill" : "top" }),
+        "hidden h-16 max-w-6xl min-w-[min(640px,100%)] items-center justify-between gap-4 md:flex",
         className
       )}
     >
@@ -177,20 +192,20 @@ function NavbarMobile({
   const scrolled = React.useContext(NavbarScrollContext)
   const reducedMotion = useReducedMotion()
   const showGlass = scrolled || isOpen
+  const surfaceState = isOpen ? "open" : scrolled ? "pill" : "top"
 
   return (
     <motion.div
       data-slot="navbar-mobile"
       animate={{
-        width: scrolled ? "94%" : "100%",
+        width: scrolled && !isOpen ? "94%" : "100%",
         y: showGlass ? 10 : 0,
       }}
       transition={reducedMotion ? { duration: 0 } : NAVBAR_SPRING}
       className={cn(
-        "pointer-events-auto relative mx-auto flex flex-col border transition-[background-color,border-color,border-radius,box-shadow,padding,backdrop-filter] duration-300 md:hidden",
-        showGlass
-          ? "rounded-2xl border-[rgba(224,192,138,0.28)] bg-[rgba(9,10,32,0.74)] px-4 shadow-[0_14px_38px_rgba(3,3,16,0.52),inset_0_1px_0_rgba(255,245,214,0.14)] backdrop-blur-xl"
-          : "rounded-none border-transparent bg-transparent px-0 shadow-none backdrop-blur-none",
+        navbarSurfaceVariants({ state: surfaceState }),
+        "flex flex-col md:hidden",
+        scrolled && !isOpen && "px-4",
         className
       )}
     >
