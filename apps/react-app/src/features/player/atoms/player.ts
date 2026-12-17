@@ -11,11 +11,23 @@ export type PracticeVideo = {
   readonly description: string
 }
 
+export const WELCOME_VIDEO: PracticeVideo = {
+  id: "welcome-to-moonwell",
+  title: "Welcome to Moonwell",
+  teacher: "Alexander & Gustavo",
+  category: "Welcome",
+  duration: 120,
+  defaultTime: 0,
+  posterBase: "/images/welcome/moonlit-vista",
+  description:
+    "A warm 2-minute invitation into our Wudang movement, breathwork, and evening stillness practices.",
+}
+
 export const PRACTICE_VIDEOS: readonly PracticeVideo[] = [
   {
     id: "morning-dew-stillness",
     title: "Morning Dew & Stillness",
-    teacher: "Elias Vance",
+    teacher: "Gustavo",
     category: "Stillness",
     duration: 720,
     defaultTime: 252,
@@ -26,7 +38,7 @@ export const PRACTICE_VIDEOS: readonly PracticeVideo[] = [
   {
     id: "taoist-water-flow",
     title: "Taoist Water Flow",
-    teacher: "Elias Vance",
+    teacher: "Alexander",
     category: "Movement",
     duration: 960,
     defaultTime: 180,
@@ -37,7 +49,7 @@ export const PRACTICE_VIDEOS: readonly PracticeVideo[] = [
   {
     id: "evening-spine-unwinding",
     title: "Evening Spine Unwinding",
-    teacher: "June Solis",
+    teacher: "Gustavo",
     category: "Rest",
     duration: 600,
     defaultTime: 192,
@@ -49,6 +61,8 @@ export const PRACTICE_VIDEOS: readonly PracticeVideo[] = [
 
 export const DEFAULT_PRACTICE_VIDEO = PRACTICE_VIDEOS[0]!
 
+const ALL_VIDEOS: readonly PracticeVideo[] = [WELCOME_VIDEO, ...PRACTICE_VIDEOS]
+
 export type PlayerState = {
   readonly activeVideo: PracticeVideo
   readonly isOpen: boolean
@@ -59,16 +73,14 @@ export type PlayerState = {
 
 export const playerStateAtom = Atom.make<PlayerState>({
   activeVideo: DEFAULT_PRACTICE_VIDEO,
-  isOpen: true,
+  isOpen: false,
   isPlaying: false,
   currentTime: DEFAULT_PRACTICE_VIDEO.defaultTime,
   isMuted: false,
 })
 
 export function getPracticeVideo(id: string): PracticeVideo {
-  return (
-    PRACTICE_VIDEOS.find((video) => video.id === id) ?? DEFAULT_PRACTICE_VIDEO
-  )
+  return ALL_VIDEOS.find((video) => video.id === id) ?? DEFAULT_PRACTICE_VIDEO
 }
 
 export function clampPlaybackTime(time: number, duration: number) {

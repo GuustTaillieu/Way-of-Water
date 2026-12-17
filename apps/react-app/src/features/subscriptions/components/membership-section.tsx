@@ -9,6 +9,7 @@ import {
   type CardVariant,
 } from "@/features/shared/components/card";
 import { Tabs } from "@/features/shared/components/tabs";
+import { SectionHeader } from "@/features/shared/components/section-header";
 import { cn } from "@/features/shared/lib/utils";
 import { MoonGuarantee } from "@/features/subscriptions/components/moon-guarantee";
 import {
@@ -50,13 +51,13 @@ export const MEMBERSHIP_PLANS: readonly MembershipPlanSpec[] = [
     yearlyMonthlyPrice: 0,
     monthlySublabel: "Free forever",
     yearlySublabel: "Free forever",
-    ctaLabel: "Continue free",
+    ctaLabel: "Explore for free",
     cardVariant: "default",
     featureVariant: "default",
     ctaVariant: "secondary",
     features: [
-      "Introductory practices",
-      "Weekly open reflections",
+      "Free foundational practices",
+      "Save progress & favorite sessions",
       "No card required",
     ],
   },
@@ -77,8 +78,8 @@ export const MEMBERSHIP_PLANS: readonly MembershipPlanSpec[] = [
     ctaVariant: "default",
     ctaArrow: true,
     features: [
-      "Full video & breath library",
-      "Guided movement paths",
+      "Full video & breathwork library",
+      "Community circle & chapter reflections",
       "7-day free trial included",
       "30-day lunar money-back promise",
     ],
@@ -99,9 +100,9 @@ export const MEMBERSHIP_PLANS: readonly MembershipPlanSpec[] = [
     ctaVariant: "flare",
     features: [
       "Everything in Spirit Member",
+      "Direct chat with Alexander & Gustavo",
       "Complete retreat archive",
       "Live seasonal gatherings",
-      "Offline audio companions",
     ],
   },
 ] as const;
@@ -148,21 +149,25 @@ export function MembershipSection({
       data-slot="membership-section"
       className={cn("flex w-full flex-col items-center gap-10", className)}
     >
-      <div className="flex max-w-xl flex-col items-center gap-3 text-center">
-        <h2 className="font-serif text-3xl tracking-tight text-foreground sm:text-4xl">
-          Begin inside the sanctuary
-        </h2>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Stay free as long as you wish, or walk deeper with a 7-day free trial
-          and one full moon guarantee.
-        </p>
+      <div className="flex w-full flex-col items-center gap-6">
+        <SectionHeader align="center">
+          <SectionHeader.Eyebrow>Membership</SectionHeader.Eyebrow>
+          <SectionHeader.Title id="membership-heading">
+            Begin inside the sanctuary
+          </SectionHeader.Title>
+          <SectionHeader.Description>
+            Stay free as long as you wish, or walk deeper with a 7-day free
+            trial and one full moon guarantee.
+          </SectionHeader.Description>
+          <SectionHeader.Rule />
+        </SectionHeader>
 
         <Tabs
           value={billing}
           onValueChange={(next) => {
             if (next) setBilling(next);
           }}
-          className="mt-3 items-center"
+          className="items-center"
         >
           <Tabs.List aria-label="Billing interval">
             <Tabs.Tab value="monthly">Monthly</Tabs.Tab>
@@ -233,8 +238,8 @@ export function MembershipSection({
         })}
       </Card.Group>
 
-      <MoonGuarantee className="mt-2">
-        <MoonGuarantee.Seal className="size-32!" />
+      <MoonGuarantee className="my-20">
+        <MoonGuarantee.Seal />
         <MoonGuarantee.Copy />
       </MoonGuarantee>
     </section>

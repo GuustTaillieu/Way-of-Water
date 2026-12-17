@@ -45,9 +45,9 @@ const videoPlayerStageVariants = cva(
     variants: {
       mode: {
         docked:
-          "rounded-2xl shadow-[0_20px_50px_rgba(3,3,16,0.74),0_0_28px_rgba(224,192,138,0.10)]",
+          "rounded-xl shadow-[0_20px_50px_rgba(3,3,16,0.74),0_0_28px_rgba(224,192,138,0.10)]",
         stage:
-          "rounded-3xl shadow-[0_28px_72px_rgba(3,3,16,0.78),0_0_48px_rgba(224,192,138,0.12)]",
+          "rounded-xl shadow-[0_28px_72px_rgba(3,3,16,0.78),0_0_48px_rgba(224,192,138,0.12)]",
       },
     },
     defaultVariants: {
@@ -70,6 +70,8 @@ type VideoPlayerContextValue = {
   readonly video: PracticeVideo
   readonly isPlaying: boolean
   readonly controlsVisible: boolean
+  readonly cleanPreview: boolean
+  readonly hasStarted: boolean
   readonly currentTime: number
   readonly isMuted: boolean
   readonly pulse: FeedbackPulse | null
@@ -94,6 +96,7 @@ export type VideoPlayerProps = {
   readonly isPlaying: boolean
   readonly currentTime: number
   readonly isMuted?: boolean
+  readonly cleanPreview?: boolean
   readonly onTogglePlay?: () => void
   readonly layoutId?: string | null
   readonly className?: string
@@ -106,6 +109,7 @@ function VideoPlayerRoot({
   isPlaying,
   currentTime,
   isMuted = false,
+  cleanPreview = false,
   onTogglePlay,
   layoutId = VIDEO_PLAYER_LAYOUT_ID,
   className,
@@ -114,6 +118,9 @@ function VideoPlayerRoot({
   const reducedMotion = Boolean(useReducedMotion())
   const [controlsAwake, setControlsAwake] = React.useState(false)
   const [isFocusWithin, setIsFocusWithin] = React.useState(false)
+  const [hasStarted, setHasStarted] = React.useState(
+    () => isPlaying || currentTime > video.defaultTime
+  )
   const [pulse, setPulse] = React.useState<FeedbackPulse | null>(null)
 
   const playerRef = React.useRef<HTMLElement | null>(null)
@@ -165,6 +172,7 @@ function VideoPlayerRoot({
       setPulse({ id: pulseSeqRef.current, kind: isPlaying ? "play" : "pause" })
 
       if (isPlaying) {
+        setHasStarted(true)
         // Unmounting the centered Play button resets activeElement without firing onBlur.
         setIsFocusWithin(hasVisibleFocusWithin())
         scheduleAutoHide(1800)
@@ -179,7 +187,8 @@ function VideoPlayerRoot({
     return () => clearIdleTimer()
   }, [clearIdleTimer])
 
-  const controlsVisible = !isPlaying || controlsAwake || isFocusWithin
+  const controlsVisible =
+    (!cleanPreview || hasStarted) && (!isPlaying || controlsAwake || isFocusWithin)
 
   const contextValue = React.useMemo<VideoPlayerContextValue>(
     () => ({
@@ -187,14 +196,18 @@ function VideoPlayerRoot({
       video,
       isPlaying,
       controlsVisible,
+      cleanPreview,
+      hasStarted,
       currentTime,
       isMuted,
       pulse,
       onTogglePlay,
     }),
     [
+      cleanPreview,
       controlsVisible,
       currentTime,
+      hasStarted,
       isMuted,
       isPlaying,
       mode,
@@ -262,8 +275,15 @@ function VideoPlayerRoot({
   )
 }
 
-function VideoPlayerMedia({ className }: { readonly className?: string }) {
-  const { video, isPlaying, controlsVisible } = useVideoPlayerContext()
+function VideoPlayerMedia({
+  className,
+  children,
+}: {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
+  const { video, isPlaying, controlsVisible, cleanPreview, hasStarted } =
+    useVideoPlayerContext()
   const reducedMotion = Boolean(useReducedMotion())
 
   return (
@@ -284,6 +304,8 @@ function VideoPlayerMedia({ className }: { readonly className?: string }) {
         )}
       />
 
+      {children}
+
       {isPlaying && !reducedMotion ? (
         <motion.div
           aria-hidden="true"
@@ -297,7 +319,10 @@ function VideoPlayerMedia({ className }: { readonly className?: string }) {
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-0 bg-[rgba(6,6,26,0.34)] transition-opacity duration-300 ease-out motion-reduce:transition-none",
+          "absolute inset-0 transition-opacity duration-300 ease-out motion-reduce:transition-none",
+          cleanPreview && !hasStarted
+            ? "bg-[rgba(6,6,26,0.18)]"
+            : "bg-[rgba(6,6,26,0.34)]",
           isPlaying ? "opacity-0" : "opacity-100"
         )}
       />

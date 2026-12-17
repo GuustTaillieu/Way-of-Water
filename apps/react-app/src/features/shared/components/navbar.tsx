@@ -29,7 +29,13 @@ const navbarSurfaceVariants = cva(
   }
 )
 
-const NavbarScrollContext = React.createContext(false)
+const NavbarScrollContext = React.createContext<{
+  readonly scrolled: boolean
+  readonly hidden: boolean
+}>({
+  scrolled: false,
+  hidden: false,
+})
 
 const NAVBAR_SPRING = {
   type: "spring",
@@ -40,9 +46,16 @@ const NAVBAR_SPRING = {
 
 type NavbarProps = React.ComponentPropsWithoutRef<"header"> & {
   threshold?: number
+  hideAtTop?: boolean
 }
 
-function NavbarRoot({ threshold = 36, className, children, ...props }: NavbarProps) {
+function NavbarRoot({
+  threshold = 36,
+  hideAtTop = false,
+  className,
+  children,
+  ...props
+}: NavbarProps) {
   const { scrollY } = useScroll()
   const [scrolled, setScrolled] = React.useState(false)
 
@@ -51,13 +64,20 @@ function NavbarRoot({ threshold = 36, className, children, ...props }: NavbarPro
     setScrolled((prev) => (prev === next ? prev : next))
   })
 
+  const hidden = hideAtTop && !scrolled
+  const contextValue = React.useMemo(
+    () => ({ scrolled, hidden }),
+    [scrolled, hidden]
+  )
+
   return (
-    <NavbarScrollContext.Provider value={scrolled}>
+    <NavbarScrollContext.Provider value={contextValue}>
       <header
         data-slot="navbar"
         data-scrolled={scrolled ? "true" : "false"}
+        data-hidden={hidden ? "true" : "false"}
         className={cn(
-          "pointer-events-none sticky inset-x-0 top-0 z-40 w-full px-4 sm:px-6",
+          "pointer-events-none sticky inset-x-0 top-0 z-40 w-full px-5 sm:px-8 lg:px-10",
           className
         )}
         {...props}
@@ -66,7 +86,7 @@ function NavbarRoot({ threshold = 36, className, children, ...props }: NavbarPro
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute inset-x-0 bottom-0 h-px bg-[rgba(201,168,117,0.14)] transition-opacity duration-300",
-            scrolled ? "opacity-0" : "opacity-100"
+            scrolled || hidden ? "opacity-0" : "opacity-100"
           )}
         />
         {children}
@@ -81,20 +101,22 @@ type NavbarBodyProps = {
 }
 
 function NavbarBody({ className, children }: NavbarBodyProps) {
-  const scrolled = React.useContext(NavbarScrollContext)
+  const { scrolled, hidden } = React.useContext(NavbarScrollContext)
   const reducedMotion = useReducedMotion()
 
   return (
     <motion.div
       data-slot="navbar-body"
+      aria-hidden={hidden || undefined}
       animate={{
-        width: scrolled ? "68%" : "100%",
-        y: scrolled ? 14 : 0,
+        y: hidden ? -12 : scrolled ? 14 : 0,
+        opacity: hidden ? 0 : 1,
       }}
       transition={reducedMotion ? { duration: 0 } : NAVBAR_SPRING}
       className={cn(
         navbarSurfaceVariants({ state: scrolled ? "pill" : "top" }),
-        "hidden h-16 max-w-6xl min-w-[min(640px,100%)] items-center justify-between gap-4 md:flex",
+        "hidden h-16 w-full max-w-7xl min-w-[min(640px,100%)] items-center justify-between gap-4 md:flex",
+        hidden && "pointer-events-none",
         className
       )}
     >
@@ -189,7 +211,7 @@ function NavbarMobile({
   className?: string
   children: React.ReactNode
 }) {
-  const scrolled = React.useContext(NavbarScrollContext)
+  const { scrolled, hidden } = React.useContext(NavbarScrollContext)
   const reducedMotion = useReducedMotion()
   const showGlass = scrolled || isOpen
   const surfaceState = isOpen ? "open" : scrolled ? "pill" : "top"
@@ -197,15 +219,18 @@ function NavbarMobile({
   return (
     <motion.div
       data-slot="navbar-mobile"
+      aria-hidden={hidden || undefined}
       animate={{
         width: scrolled && !isOpen ? "94%" : "100%",
-        y: showGlass ? 10 : 0,
+        y: hidden ? -12 : showGlass ? 10 : 0,
+        opacity: hidden ? 0 : 1,
       }}
       transition={reducedMotion ? { duration: 0 } : NAVBAR_SPRING}
       className={cn(
         navbarSurfaceVariants({ state: surfaceState }),
         "flex flex-col md:hidden",
         scrolled && !isOpen && "px-4",
+        hidden && "pointer-events-none",
         className
       )}
     >

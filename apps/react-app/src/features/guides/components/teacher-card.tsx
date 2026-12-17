@@ -60,6 +60,16 @@ function TeacherCardSubtitle({ className, ...props }: React.ComponentPropsWithou
   )
 }
 
+function TeacherCardBio({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
+  return (
+    <p
+      data-slot="teacher-card-bio"
+      className={cn("mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
 export type TeacherCardActionProps = ButtonProps
 
 function TeacherCardAction({
@@ -90,6 +100,7 @@ const TeacherCard = Object.assign(TeacherCardRoot, {
   Body: TeacherCardBody,
   Title: TeacherCardTitle,
   Subtitle: TeacherCardSubtitle,
+  Bio: TeacherCardBio,
   Action: TeacherCardAction,
 })
 
@@ -97,6 +108,7 @@ export {
   TeacherCard,
   TeacherCardAction,
   TeacherCardArch,
+  TeacherCardBio,
   TeacherCardBody,
   TeacherCardSubtitle,
   TeacherCardTitle,

@@ -441,7 +441,7 @@ function CardProximityGlowLayer({ variant }: { readonly variant: CardVariant }) 
     <div
       aria-hidden="true"
       style={{ opacity: "var(--card-glow-alpha, 0)" }}
-      className="pointer-events-none absolute -inset-px -z-10 rounded-[inherit] transition-opacity duration-200"
+      className="pointer-events-none absolute -inset-px z-20 rounded-[inherit] transition-opacity duration-200"
     >
       <div
         style={BORDER_MASK_STYLE}
@@ -519,7 +519,7 @@ function CardAnimatedFlareLayer({
           ? { duration: isHovered ? 0.45 : 0.65, ease: [0.22, 1, 0.36, 1] }
           : { duration: isHovered ? 0.25 : 0.45, ease: "easeOut" }
       }
-      className="pointer-events-none absolute -inset-px -z-10 rounded-[inherit]"
+      className="pointer-events-none absolute -inset-px z-20 rounded-[inherit]"
     >
       <div className="absolute inset-0 rounded-[inherit] opacity-45 blur-[5px]">
         <div

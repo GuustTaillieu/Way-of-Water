@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { AtomRegistry } from "effect/reactivity"
 import {
   PRACTICE_VIDEOS,
+  WELCOME_VIDEO,
   closePlayer,
   formatTimecode,
   getPracticeVideo,
@@ -30,11 +31,12 @@ describe("player state atom & helpers", () => {
     try {
       const initial = registry.get(playerStateAtom)
       expect(initial.activeVideo.id).toBe(first!.id)
-      expect(initial.isOpen).toBe(true)
+      expect(initial.isOpen).toBe(false)
       expect(initial.isPlaying).toBe(false)
       expect(initial.currentTime).toBe(252)
 
       registry.set(playerStateAtom, togglePlay(registry.get(playerStateAtom)))
+      expect(registry.get(playerStateAtom).isOpen).toBe(true)
       expect(registry.get(playerStateAtom).isPlaying).toBe(true)
 
       registry.set(playerStateAtom, tickVideo(registry.get(playerStateAtom)))
@@ -73,6 +75,7 @@ describe("player state atom & helpers", () => {
       expect(registry.get(playerStateAtom).isOpen).toBe(false)
       expect(registry.get(playerStateAtom).isPlaying).toBe(false)
 
+      expect(getPracticeVideo("welcome-to-moonwell").id).toBe(WELCOME_VIDEO.id)
       expect(getPracticeVideo("unknown-id").id).toBe(first!.id)
     } finally {
       registry.dispose()

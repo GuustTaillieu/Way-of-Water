@@ -29,7 +29,7 @@ function MoonGuaranteeSeal({
 }) {
   return (
     <HorizonLamp.Line>
-      <HorizonLamp.Medallion className={cn("size-32 sm:size-24", className)}>
+      <HorizonLamp.Medallion className={cn("size-36 sm:size-44 lg:size-48", className)}>
         <picture className="block size-full drop-shadow-[0_10px_24px_rgba(3,3,16,0.72)]">
           <source srcSet={`${srcBase}.webp`} type="image/webp" />
           <img
@@ -57,7 +57,7 @@ function MoonGuaranteeCopy({
 }) {
   return (
     <HorizonLamp.Content className={cn("mt-3 px-4", className)}>
-      <h3 className="font-serif text-lg text-foreground sm:text-xl">{title}</h3>
+      <h3 className="font-serif text-xl text-foreground sm:text-2xl">{title}</h3>
       <p className="max-w-md text-xs leading-relaxed text-balance text-muted-foreground sm:text-sm">
         {description}
       </p>

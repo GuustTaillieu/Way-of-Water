@@ -264,20 +264,86 @@ function OrbitalArcs() {
     <svg
       viewBox="0 0 1440 900"
       preserveAspectRatio="xMidYMid slice"
-      className="size-full opacity-90"
+      shapeRendering="geometricPrecision"
+      className="size-full opacity-95"
     >
       <g fill="none">
-        <circle cx="1310" cy="140" r="240" stroke="rgba(224,192,138,0.13)" strokeWidth="0.9" />
-        <circle cx="1310" cy="140" r="340" stroke="rgba(166,148,224,0.10)" strokeWidth="0.8" strokeDasharray="4 7" />
-        <circle cx="1310" cy="140" r="440" stroke="rgba(224,192,138,0.07)" strokeWidth="0.7" />
-        <circle cx="130" cy="760" r="220" stroke="rgba(166,148,224,0.11)" strokeWidth="0.8" />
-        <circle cx="130" cy="760" r="330" stroke="rgba(224,192,138,0.08)" strokeWidth="0.7" strokeDasharray="3 8" />
+        {/* Top-right orbital cluster */}
+        <circle
+          cx="1160"
+          cy="210"
+          r="210"
+          stroke="rgba(224,192,138,0.24)"
+          strokeWidth="1.15"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle
+          cx="1160"
+          cy="210"
+          r="305"
+          stroke="rgba(212,164,236,0.20)"
+          strokeWidth="1.05"
+          strokeDasharray="4 7"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle
+          cx="1160"
+          cy="210"
+          r="395"
+          stroke="rgba(224,192,138,0.14)"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+
+        {/* Matching bottom-left orbital cluster */}
+        <circle
+          cx="280"
+          cy="690"
+          r="210"
+          stroke="rgba(224,192,138,0.24)"
+          strokeWidth="1.15"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle
+          cx="280"
+          cy="690"
+          r="305"
+          stroke="rgba(212,164,236,0.20)"
+          strokeWidth="1.05"
+          strokeDasharray="3 8"
+          vectorEffect="non-scaling-stroke"
+        />
+        <circle
+          cx="280"
+          cy="690"
+          r="395"
+          stroke="rgba(224,192,138,0.14)"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
       </g>
-      <circle cx="1102" cy="264" r="2.2" fill="rgba(246,227,176,0.68)" />
-      <circle cx="1014" cy="316" r="1.6" fill="rgba(166,148,224,0.65)" />
-      <circle cx="318" cy="645" r="2" fill="rgba(246,227,176,0.58)" />
-      <circle cx="240" cy="570" r="1.5" fill="rgba(166,148,224,0.55)" />
+      <circle cx="978" cy="316" r="2.2" fill="rgba(246,227,176,0.72)" />
+      <circle cx="892" cy="356" r="1.7" fill="rgba(212,164,236,0.68)" />
+      <circle cx="462" cy="584" r="2.2" fill="rgba(246,227,176,0.72)" />
+      <circle cx="548" cy="544" r="1.7" fill="rgba(212,164,236,0.68)" />
     </svg>
+  )
+}
+
+/** Transparent ambient dusk-plum wash and orbital geometry designed to feather softly over the main NightSky. */
+export function NightSkyOrbitalOverlay({
+  className,
+}: {
+  readonly className?: string
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
+    >
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_48%_44%_at_50%_48%,rgba(146,74,162,0.26)_0%,rgba(192,98,154,0.14)_34%,rgba(224,192,138,0.07)_56%,transparent_78%)]" />
+      <OrbitalArcs />
+    </div>
   )
 }
 

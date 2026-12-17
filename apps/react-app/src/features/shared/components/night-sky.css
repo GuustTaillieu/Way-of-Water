@@ -24,8 +24,8 @@
 .night-sky__far {
   position: fixed;
   inset: 0;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, rgba(0, 0, 0, 0.5) 75%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, rgba(0, 0, 0, 0.5) 75%, transparent 100%);
 }
 
 .night-sky[data-contained] .night-sky__far {
@@ -58,8 +58,8 @@
   background: radial-gradient(
     closest-side,
     rgba(91, 73, 194, 0.17) 0%,
-    rgba(42, 31, 94, 0.08) 52%,
-    transparent 72%
+    rgba(42, 31, 94, 0.08) 54%,
+    transparent 100%
   );
   animation: sky-drift-a 90s ease-in-out infinite alternate;
 }
@@ -70,8 +70,8 @@
   background: radial-gradient(
     closest-side,
     rgba(216, 160, 112, 0.07) 0%,
-    rgba(58, 42, 130, 0.09) 48%,
-    transparent 70%
+    rgba(58, 42, 130, 0.09) 50%,
+    transparent 100%
   );
   animation: sky-drift-b 118s ease-in-out infinite alternate;
   animation-delay: -59s;
