@@ -1,17 +1,28 @@
 import { useState } from "react";
+import { useAtom } from "@effect/atom-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
+  ArrowExpand01Icon,
   ArrowRight02Icon,
   ArrowUpRight01Icon,
   CheckmarkCircle02Icon,
   Delete02Icon,
   Loading03Icon,
   Login01Icon,
+  PauseIcon,
+  PictureInPictureOnIcon,
   PlayIcon,
   SparklesIcon,
 } from "@hugeicons/core-free-icons";
+import {
+  PRACTICE_VIDEOS,
+  formatTimecode,
+  openVideo,
+  playerStateAtom,
+  togglePlay,
+} from "@/features/player/atoms/player";
 import { Badge } from "@/features/shared/components/badge";
 import { Button } from "@/features/shared/components/button";
 import { Card, type CardGlowMode } from "@/features/shared/components/card";
@@ -19,6 +30,10 @@ import { Divider } from "@/features/shared/components/divider";
 import { NightSky, type NightSkyVariant } from "@/features/shared/components/night-sky";
 import { Search } from "@/features/shared/components/search";
 import { Tabs } from "@/features/shared/components/tabs";
+import {
+  PageFade,
+  usePageTransitionNavigate,
+} from "@/features/shared/lib/page-transition";
 import { TeacherCard } from "@/features/guides/components/teacher-card";
 import { MembershipSection } from "@/features/subscriptions/components/membership-section";
 import { TopicCard, type TopicCardVariant } from "@/features/topics/components/topic-card";
@@ -98,6 +113,8 @@ function FoundationSandbox() {
   const [cardGlowMode, setCardGlowMode] = useState<CardGlowMode>("proximity");
   const [topicLayout, setTopicLayout] = useState<TopicCardVariant>("crest");
   const [skyVariant, setSkyVariant] = useState<NightSkyVariant>("celestial");
+  const [player, setPlayer] = useAtom(playerStateAtom);
+  const transitionTo = usePageTransitionNavigate();
 
   const simulateAsyncAction = async () => {
     setStatusMessage("Saving practice note...");
@@ -116,7 +133,7 @@ function FoundationSandbox() {
   };
 
   return (
-    <div className="flex flex-col gap-16">
+    <PageFade className="flex flex-col gap-16">
       <section className="flex max-w-2xl flex-col gap-6 pt-4">
         <h1 className="font-serif text-4xl leading-[1.08] tracking-tight text-foreground sm:text-6xl">
           Move like water,{" "}
@@ -763,6 +780,99 @@ function FoundationSandbox() {
           }}
         />
       </section>
-    </div>
+
+      <section className="flex flex-col gap-6 rounded-3xl border border-border bg-card p-6 backdrop-blur-xl sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl text-foreground">
+              Docked Picture-in-Picture Sandbox
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Shared <code className="text-foreground">motion/react</code>{" "}
+              <code className="text-foreground">layoutId</code> player anchored
+              bottom-right with interactive{" "}
+              <code className="text-foreground">@ui-sdk/react/slider</code>{" "}
+              scrubber and smooth flight to{" "}
+              <code className="text-foreground">/videos/$videoId</code>.
+            </p>
+          </div>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {player.isOpen ? "Docked" : "Closed"} ·{" "}
+            <strong className="font-medium text-[#f6e3b0]">
+              {player.activeVideo.title}
+            </strong>{" "}
+            ({formatTimecode(player.currentTime)} /{" "}
+            {formatTimecode(player.activeVideo.duration)})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() =>
+              setPlayer((prev) =>
+                prev.isOpen
+                  ? togglePlay(prev)
+                  : openVideo(prev, prev.activeVideo, { autoplay: true }),
+              )
+            }
+          >
+            <HugeiconsIcon
+              icon={player.isOpen && player.isPlaying ? PauseIcon : PlayIcon}
+              strokeWidth={1.75}
+            />
+            {player.isOpen
+              ? player.isPlaying
+                ? "Pause practice"
+                : "Play in PiP"
+              : "Open docked PiP"}
+          </Button>
+
+          {!player.isOpen ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPlayer((prev) => openVideo(prev, prev.activeVideo))}
+            >
+              <HugeiconsIcon icon={PictureInPictureOnIcon} strokeWidth={1.75} />
+              Restore mini-player
+            </Button>
+          ) : null}
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void transitionTo({
+                to: "/videos/$videoId",
+                params: { videoId: player.activeVideo.id },
+              })
+            }
+          >
+            <HugeiconsIcon icon={ArrowExpand01Icon} strokeWidth={1.75} />
+            Open detail page
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-xs text-muted-foreground">
+            Switch practice:
+          </span>
+          {PRACTICE_VIDEOS.map((item) => (
+            <Button
+              key={item.id}
+              size="xs"
+              variant={player.activeVideo.id === item.id ? "outline" : "ghost"}
+              onClick={() =>
+                setPlayer((prev) => openVideo(prev, item, { autoplay: true }))
+              }
+            >
+              {item.title}
+            </Button>
+          ))}
+        </div>
+      </section>
+    </PageFade>
   );
 }
