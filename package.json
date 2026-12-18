@@ -24,9 +24,15 @@
     "test": "bun test",
     "test:db": "bun test packages/db/test",
     "coverage": "bun test --coverage",
+    "db:up": "docker compose -f packages/db/docker-compose.yml up -d --wait",
+    "db:down": "docker compose -f packages/db/docker-compose.yml down",
     "db:migrate": "bun run --filter @repo/db db:migrate",
     "db:seed": "bun run --filter @repo/db db:seed",
-    "db:seed:test": "bun run --filter @repo/db db:seed:test"
+    "db:seed:test": "bun run --filter @repo/db db:seed:test",
+    "dev:web": "bun run --filter react-app dev",
+    "dev:api": "bun run --filter api dev",
+    "dev": "bun run db:up && bun run db:migrate && bun run dev:web",
+    "dev:seed": "bun run db:up && bun run db:migrate && bun run db:seed"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

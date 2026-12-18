@@ -4,13 +4,17 @@ import { AtomRpc } from "effect/reactivity";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import { TopicRpc, UsersRpc, VideoRpc } from "@repo/contracts/rpc";
 
+const fetchClientLayer = Layer.provide(FetchHttpClient.layer, [
+  Layer.succeed(
+    FetchHttpClient.Fetch,
+    ((input, init) => globalThis.fetch(input, init)) as typeof globalThis.fetch,
+  ),
+  Layer.succeed(FetchHttpClient.RequestInit, { credentials: "include" }),
+]);
+
 const rpcHttpLayer = Layer.provide(
   RpcClient.layerProtocolHttp({ url: "/rpc" }),
-  [
-    RpcSerialization.layerJson,
-    FetchHttpClient.layer,
-    Layer.succeed(FetchHttpClient.RequestInit, { credentials: "include" }),
-  ],
+  [RpcSerialization.layerJson, fetchClientLayer],
 );
 
 export class UsersClient extends AtomRpc.Service<UsersClient>()(

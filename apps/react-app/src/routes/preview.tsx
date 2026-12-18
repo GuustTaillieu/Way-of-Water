@@ -1,21 +1,30 @@
 import { useState } from "react";
-import { useAtom } from "@effect/atom-react";
+import { useAtom, useAtomSet } from "@effect/atom-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
+  ArrowDown01Icon,
   ArrowExpand01Icon,
   ArrowRight02Icon,
   ArrowUpRight01Icon,
   CheckmarkCircle02Icon,
+  Compass01Icon,
   Delete02Icon,
   Loading03Icon,
   Login01Icon,
+  Logout01Icon,
   PauseIcon,
   PictureInPictureOnIcon,
   PlayIcon,
   SparklesIcon,
 } from "@hugeicons/core-free-icons";
+import { authDialogAtom, openAuthDialog } from "@/features/auth/atoms/auth-dialog";
+import { Avatar } from "@/features/shared/components/avatar";
+import { Dialog } from "@/features/shared/components/dialog";
+import { DropdownMenu } from "@/features/shared/components/dropdown-menu";
+import { Field } from "@/features/shared/components/field";
+import { Input } from "@/features/shared/components/input";
 import {
   PRACTICE_VIDEOS,
   formatTimecode,
@@ -114,6 +123,8 @@ function ComponentPreviewPage() {
   const [topicLayout, setTopicLayout] = useState<TopicCardVariant>("crest");
   const [skyVariant, setSkyVariant] = useState<NightSkyVariant>("celestial");
   const [player, setPlayer] = useAtom(playerStateAtom);
+  const setAuthDialog = useAtomSet(authDialogAtom);
+  const [previewEmail, setPreviewEmail] = useState("alexander@moonwell.app");
   const transitionTo = usePageTransitionNavigate();
 
   const simulateAsyncAction = async () => {
@@ -871,6 +882,176 @@ function ComponentPreviewPage() {
               {item.title}
             </Button>
           ))}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-7 rounded-3xl border border-border bg-card p-6 backdrop-blur-xl sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-serif text-2xl text-foreground">
+              Auth &amp; Overlay Primitives Sandbox
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Themed <code className="text-foreground">Dialog</code>,{" "}
+              <code className="text-foreground">Field</code> +{" "}
+              <code className="text-foreground">Input</code>,{" "}
+              <code className="text-foreground">Avatar</code>, and{" "}
+              <code className="text-foreground">DropdownMenu</code> built on{" "}
+              <code className="text-foreground">@ui-sdk/react</code>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              size="sm"
+              variant="default"
+              onClick={() =>
+                setAuthDialog(
+                  openAuthDialog(
+                    "signin",
+                    "Previewing the Moonwell sign-in experience.",
+                  ),
+                )
+              }
+            >
+              Open Auth Dialog
+            </Button>
+
+            <Dialog>
+              <Dialog.Trigger render={<Button size="sm" variant="outline" />}>
+                Open Simple Dialog
+              </Dialog.Trigger>
+              <Dialog.Content size="sm" variant="default">
+                <Dialog.Header>
+                  <Dialog.Title>Sanctuary Preferences</Dialog.Title>
+                  <Dialog.Description>
+                    Adjust evening soundscape and reminder cadence.
+                  </Dialog.Description>
+                </Dialog.Header>
+                <Field name="preview-note">
+                  <Field.Label>Intention</Field.Label>
+                  <Input
+                    variant="subtle"
+                    defaultValue="Ten quiet minutes before sleep"
+                  />
+                </Field>
+                <Dialog.Footer>
+                  <Dialog.Close render={<Button size="sm" variant="outline" />}>
+                    Close
+                  </Dialog.Close>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog>
+          </div>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-[rgba(14,12,36,0.55)] p-5">
+            <p className="text-xs font-medium text-muted-foreground">
+              Field + Input (valid &amp; invalid states)
+            </p>
+            <Field.Group>
+              <Field name="preview-valid-email">
+                <Field.Label>Valid field</Field.Label>
+                <Input
+                  type="email"
+                  value={previewEmail}
+                  onValueChange={setPreviewEmail}
+                />
+                <Field.Description>
+                  Validated directly against shared domain schemas.
+                </Field.Description>
+              </Field>
+
+              <Field name="preview-invalid-password" invalid>
+                <Field.Label>Invalid field</Field.Label>
+                <Input
+                  type="password"
+                  defaultValue="short"
+                  aria-label="Invalid password example"
+                />
+                <Field.Error match>
+                  Password must be at least 8 characters long
+                </Field.Error>
+              </Field>
+            </Field.Group>
+          </div>
+
+          <div className="flex flex-col justify-between gap-5 rounded-2xl border border-border/80 bg-[rgba(14,12,36,0.55)] p-5">
+            <div className="flex flex-col gap-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Avatar variants &amp; sizes
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Avatar variant="brass" size="xs">
+                  <Avatar.Fallback>AL</Avatar.Fallback>
+                </Avatar>
+                <Avatar variant="brass" size="sm">
+                  <Avatar.Fallback>GU</Avatar.Fallback>
+                </Avatar>
+                <Avatar variant="brass" size="default">
+                  <Avatar.Image
+                    src="/images/guides/alexander.jpg"
+                    alt="Alexander"
+                  />
+                  <Avatar.Fallback>AL</Avatar.Fallback>
+                </Avatar>
+                <Avatar variant="default" size="lg">
+                  <Avatar.Image src="/images/guides/gustavo.jpg" alt="Gustavo" />
+                  <Avatar.Fallback>GU</Avatar.Fallback>
+                </Avatar>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Account DropdownMenu preview
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <DropdownMenu>
+                  <DropdownMenu.Trigger
+                    render={
+                      <Button variant="outline" size="sm" className="gap-2 pr-2.5 pl-1.5" />
+                    }
+                  >
+                    <Avatar variant="brass" size="xs">
+                      <Avatar.Fallback>GU</Avatar.Fallback>
+                    </Avatar>
+                    <span>Gustavo</span>
+                    <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={1.75} />
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="start">
+                    <DropdownMenu.Group>
+                      <div className="flex flex-col gap-1.5 px-3 py-2">
+                        <span className="text-sm font-medium text-foreground">
+                          Gustavo
+                        </span>
+                        <Badge variant="default" size="xs">
+                          Soul Member
+                        </Badge>
+                      </div>
+                    </DropdownMenu.Group>
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item onSelect={() => setStatusMessage("Opened Sanctuary")}>
+                      <HugeiconsIcon icon={Compass01Icon} strokeWidth={1.75} />
+                      Sanctuary
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item onSelect={() => setStatusMessage("Opened Membership")}>
+                      <HugeiconsIcon icon={SparklesIcon} strokeWidth={1.75} />
+                      Membership
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Separator />
+                    <DropdownMenu.Item
+                      variant="destructive"
+                      onSelect={() => setStatusMessage("Signed out preview")}
+                    >
+                      <HugeiconsIcon icon={Logout01Icon} strokeWidth={1.75} />
+                      Sign out
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </PageFade>

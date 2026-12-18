@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { createRootRoute, Outlet, useMatch } from "@tanstack/react-router";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Login01Icon, MoonStarIcon } from "@hugeicons/core-free-icons";
+import { MoonStarIcon } from "@hugeicons/core-free-icons";
 import { LayoutGroup } from "motion/react";
+import { AccountMenu } from "@/features/auth/components/account-menu";
+import { AuthDialog } from "@/features/auth/components/auth-dialog";
 import { DockedVideoPlayer } from "@/features/player/components/docked-video-player";
 import { Button } from "@/features/shared/components/button";
 import { Divider } from "@/features/shared/components/divider";
@@ -94,12 +96,7 @@ function RootComponent() {
             </Navbar.Items>
 
             <Navbar.Actions>
-              <Button size="sm" variant="flare">
-                Sign in
-                <Button.Icon preset="slide-right">
-                  <HugeiconsIcon icon={Login01Icon} strokeWidth={1.75} />
-                </Button.Icon>
-              </Button>
+              <AccountMenu />
             </Navbar.Actions>
           </Navbar.Body>
 
@@ -115,12 +112,7 @@ function RootComponent() {
               </Navbar.Brand>
 
               <Navbar.Actions>
-                <Button size="xs" variant="flare">
-                  <Button.Icon preset="slide-right">
-                    <HugeiconsIcon icon={Login01Icon} strokeWidth={1.75} />
-                  </Button.Icon>
-                  Sign in
-                </Button>
+                <AccountMenu compact />
                 <Navbar.MobileToggle
                   isOpen={mobileMenuOpen}
                   onToggle={() => setMobileMenuOpen((open) => !open)}
@@ -166,6 +158,7 @@ function RootComponent() {
           </div>
         </footer>
 
+        <AuthDialog />
         <DockedVideoPlayer />
       </div>
     </LayoutGroup>

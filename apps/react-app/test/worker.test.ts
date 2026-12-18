@@ -248,3 +248,51 @@ it("releases the connection when an in-flight RPC request is aborted", async () 
   expect((await response).status).toBe(499)
   await Effect.runPromise(Deferred.await(released))
 })
+
+it("returns AnonymousUser for unauthenticated getCurrentViewer without opening Postgres and resolves authenticated User", async () => {
+  let guestOpened = 0
+  const guestDatabase = Layer.effect(Database, Effect.sync(() => {
+    guestOpened++
+    throw new Error("Unexpected database acquisition")
+  }))
+
+  const guestWorker = makeWorker(guestDatabase, guestAuthLayer)
+  const guestResponse = await guestWorker.fetch(
+    request("/rpc", [rpc("1", "getCurrentViewer", null)]),
+    {},
+    ctx,
+  )
+  expect(guestResponse.status).toBe(200)
+  expect(await guestResponse.json()).toEqual([
+    { _tag: "Exit", requestId: "1", exit: { _tag: "Success", value: { _tag: "AnonymousUser" } } },
+  ])
+  expect(guestOpened).toBe(0)
+
+  const memberDatabase = Layer.effect(Database, clientWithQuery(Effect.succeed([])))
+  const memberWorker = makeWorker(memberDatabase, memberAuthLayer)
+  const memberResponse = await memberWorker.fetch(
+    request("/rpc", [rpc("2", "getCurrentViewer", null)], {
+      cookie: "better-auth.session_token=test-session",
+    }),
+    {},
+    ctx,
+  )
+  expect(memberResponse.status).toBe(200)
+  expect(await memberResponse.json()).toEqual([
+    {
+      _tag: "Exit",
+      requestId: "2",
+      exit: {
+        _tag: "Success",
+        value: {
+          _tag: "User",
+          id: "user-1",
+          email: "grace@example.com",
+          displayName: "Grace",
+          role: "member",
+          createdAt: new Date(0).toISOString(),
+        },
+      },
+    },
+  ])
+})

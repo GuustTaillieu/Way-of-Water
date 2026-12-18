@@ -1,4 +1,8 @@
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+import { Option } from "effect";
+import { authDialogAtom, openAuthDialog } from "@/features/auth/atoms/auth-dialog";
+import { viewerAtom } from "@/features/auth/atoms/viewer";
 import {
   DEFAULT_PRACTICE_VIDEO,
   openVideo,
@@ -14,6 +18,9 @@ import {
 
 export function WelcomeMembershipSection() {
   const setPlayer = useAtomSet(playerStateAtom);
+  const setAuthDialog = useAtomSet(authDialogAtom);
+  const viewerResult = useAtomValue(viewerAtom);
+  const viewer = Option.getOrUndefined(AsyncResult.value(viewerResult));
   const transitionTo = usePageTransitionNavigate();
 
   const handleSelectPlan = (planId: PlanId, _billing: BillingInterval) => {
@@ -27,6 +34,15 @@ export function WelcomeMembershipSection() {
       });
       return;
     }
+
+    if (!viewer || viewer._tag === "AnonymousUser") {
+      setAuthDialog(
+        openAuthDialog(
+          "signup",
+          "Create your account to begin your 7-day free trial.",
+        ),
+      );
+    }
   };
 
   return (
@@ -36,7 +52,7 @@ export function WelcomeMembershipSection() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute opacity-50 -top-100 bottom-48 sm:bottom-20 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden mask-[radial-gradient(ellipse_50%_45%_at_50%_46%,#000_34%,rgba(0,0,0,0.52)_64%,transparent_91%)]"
+        className="pointer-events-none absolute opacity-50 -top-100 bottom-48 sm:bottom-52 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden mask-[radial-gradient(ellipse_50%_45%_at_50%_46%,#000_34%,rgba(0,0,0,0.52)_64%,transparent_91%)]"
       >
         <NightSkyOrbitalOverlay />
       </div>

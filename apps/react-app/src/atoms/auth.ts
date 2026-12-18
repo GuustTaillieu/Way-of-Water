@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
+import { viewerAtom } from "@/features/auth/atoms/viewer"
 import { authClient } from "@/lib/auth-client"
 
 export class AuthActionError extends Schema.TaggedError<AuthActionError>()(
@@ -17,7 +18,7 @@ export type AuthAction =
     }
   | { readonly kind: "signOut" }
 
-export const authActionAtom = Atom.fn<AuthAction>()((action) =>
+export const authActionAtom = Atom.fn<AuthAction>()((action, get) =>
   Effect.gen(function* () {
     switch (action.kind) {
       case "signIn": {
@@ -27,13 +28,17 @@ export const authActionAtom = Atom.fn<AuthAction>()((action) =>
               email: action.email.trim(),
               password: action.password,
             }),
-          catch: () => new AuthActionError({ message: "Unable to reach the authentication server." }),
+          catch: () =>
+            new AuthActionError({
+              message: "Unable to reach the authentication server.",
+            }),
         })
         if (result.error) {
           return yield* new AuthActionError({
             message: result.error.message ?? "Unable to sign in.",
           })
         }
+        get.refresh(viewerAtom)
         return
       }
       case "signUp": {
@@ -44,25 +49,33 @@ export const authActionAtom = Atom.fn<AuthAction>()((action) =>
               email: action.email.trim(),
               password: action.password,
             }),
-          catch: () => new AuthActionError({ message: "Unable to reach the authentication server." }),
+          catch: () =>
+            new AuthActionError({
+              message: "Unable to reach the authentication server.",
+            }),
         })
         if (result.error) {
           return yield* new AuthActionError({
             message: result.error.message ?? "Unable to create account.",
           })
         }
+        get.refresh(viewerAtom)
         return
       }
       case "signOut": {
         const result = yield* Effect.tryPromise({
           try: () => authClient.signOut(),
-          catch: () => new AuthActionError({ message: "Unable to reach the authentication server." }),
+          catch: () =>
+            new AuthActionError({
+              message: "Unable to reach the authentication server.",
+            }),
         })
         if (result.error) {
           return yield* new AuthActionError({
             message: result.error.message ?? "Unable to sign out.",
           })
         }
+        get.refresh(viewerAtom)
         return
       }
     }

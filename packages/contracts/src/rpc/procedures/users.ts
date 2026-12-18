@@ -8,6 +8,7 @@ import {
   GetUserPayloadSchema,
   NotFoundError,
   UpdateUserPayloadSchema,
+  ViewerSchema,
   RequiredPolicy,
   PolicyAction,
 } from "@repo/domain";
@@ -15,6 +16,10 @@ import {
   AuthorizeRpcMiddleware,
   CurrentViewerRpcMiddleware,
 } from "../middleware";
+
+export const getCurrentViewer = Rpc.make("getCurrentViewer", {
+  success: ViewerSchema,
+});
 
 export const getUser = Rpc.make("getUser", {
   payload: GetUserPayloadSchema,
@@ -41,6 +46,7 @@ export const updateProfile = Rpc.make("updateProfile", {
   .middleware(AuthorizeRpcMiddleware);
 
 export const UsersRpc = RpcGroup.make(
+  getCurrentViewer,
   getUser,
   listUsers,
   updateProfile,

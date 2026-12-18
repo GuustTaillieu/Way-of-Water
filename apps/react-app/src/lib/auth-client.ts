@@ -4,6 +4,7 @@ import { createAuthClient } from "better-auth/react"
 export const authClient = createAuthClient({
   fetchOptions: {
     credentials: "include",
+    customFetchImpl: (input, init) => globalThis.fetch(input, init),
   },
   plugins: [
     inferAdditionalFields({
